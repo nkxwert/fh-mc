@@ -28,7 +28,7 @@ public final class PrepPhase extends GamePhase {
     private final List<Location> spawns;
 
     public PrepPhase(GameManager game, World world, List<Location> spawns) {
-        super(game, game.settings().prepSeconds());
+        super(game, game.round().prepSeconds());
         this.world = world;
         this.spawns = new ArrayList<>(spawns);
     }
@@ -53,11 +53,11 @@ public final class PrepPhase extends GamePhase {
             Location spawn = spawns.get(index++ % spawns.size());
             PlayerReset.reset(player, GameMode.SURVIVAL);
             player.teleportAsync(spawn).thenRun(() -> {
-                settings.kit().apply(player, settings.prepSeconds());
+                settings.kit().apply(player, game.round().prepSeconds());
                 player.playSound(player.getLocation(), Sound.ENTITY_PLAYER_LEVELUP, 1f, 1f);
             });
             Messages.title(player, "<green><bold>광물 시간</bold>",
-                    "<gray><time> 동안 PvP가 금지됩니다", ph("time", TimeFormat.korean(settings.prepSeconds())));
+                    "<gray><time> 동안 PvP가 금지됩니다", ph("time", TimeFormat.korean(game.round().prepSeconds())));
         }
         // 참가자가 아닌 접속자(로딩 중 접속 등)는 관전
         for (Player player : Bukkit.getOnlinePlayers()) {
@@ -66,7 +66,7 @@ public final class PrepPhase extends GamePhase {
             }
         }
         Messages.broadcast("<green>게임 시작!</green> 광물 시간 <white><time></white> 동안 자원을 모으세요. <dark_gray>(참가자 <count>명)",
-                ph("time", TimeFormat.korean(settings.prepSeconds())), ph("count", game.participants().size()));
+                ph("time", TimeFormat.korean(game.round().prepSeconds())), ph("count", game.participants().size()));
     }
 
     @Override

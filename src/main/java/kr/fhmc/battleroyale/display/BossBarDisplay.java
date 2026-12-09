@@ -60,7 +60,7 @@ public final class BossBarDisplay {
                             + " <gray>· 종료까지 <white>" + TimeFormat.clock(phase.remaining());
                     progress = ratio(phase.remaining(), phase.totalSeconds());
                 } else if (step.kind() == BorderSchedule.Kind.WAITING) {
-                    int next = (int) game.settings().borderPhases().get(step.phaseIndex()).targetSize();
+                    int next = (int) kill.schedulePhase(step.phaseIndex()).targetSize();
                     text = "<red>킬타임 <gray>· 자기장 축소까지 <white>" + TimeFormat.clock(step.secondsLeft())
                             + " <gray>(" + (int) step.fromSize() + " → " + next + ")";
                     progress = ratio(step.secondsLeft(), step.duration());

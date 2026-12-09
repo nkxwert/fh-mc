@@ -1,0 +1,70 @@
+package kr.fhmc.battleroyale.gui.menu;
+
+import kr.fhmc.battleroyale.gui.ItemBuilder;
+import kr.fhmc.battleroyale.gui.Menu;
+import kr.fhmc.battleroyale.gui.MenuManager;
+import kr.fhmc.battleroyale.util.Messages;
+import kr.fhmc.battleroyale.util.Permissions;
+import org.bukkit.Material;
+import org.bukkit.entity.Player;
+
+import java.util.function.Supplier;
+
+/** 관리자 메인 메뉴: 카테고리 선택 */
+public final class MainMenu extends Menu {
+
+    public MainMenu(MenuManager menus, Player viewer) {
+        super(menus, viewer);
+    }
+
+    @Override
+    protected String title() {
+        return "<dark_gray>배틀로얄 관리";
+    }
+
+    @Override
+    protected int rows() {
+        return 3;
+    }
+
+    @Override
+    public boolean liveRefresh() {
+        return true;
+    }
+
+    @Override
+    protected void draw() {
+        set(4, StatusIcon.of(game()));
+        category(10, Material.LEVER, "게임 제어", "시작 · 일시정지 · 건너뛰기 · 강제 종료",
+                Permissions.canControl(viewer), () -> new ControlMenu(menus, viewer));
+        boolean settings = Permissions.canEditSettings(viewer);
+        category(11, Material.CLOCK, "진행 설정", "광물 시간 · 킬타임 · 자기장 단계", settings,
+                () -> new ProgressMenu(menus, viewer));
+        category(12, Material.FILLED_MAP, "맵 설정", "시드 · 크기 · 광물 배율 · 시간대 · 날씨", settings,
+                () -> new MapMenu(menus, viewer));
+        category(13, Material.WHITE_BANNER, "팀 설정", "개인전/팀전 · 팀 수 · 인원 · 색 · 아군 공격", settings,
+                () -> new TeamMenu(menus, viewer));
+        category(14, Material.CHEST, "지급품 편집", "아이템 · 레벨 · 포션 효과", settings,
+                () -> new KitMenu(menus, viewer));
+        lockedButton(15, Material.ENCHANTED_BOOK, "특수 규칙", "4단계");
+        lockedButton(16, Material.BLAZE_ROD, "실시간 개입", "4단계");
+        lockedButton(22, Material.WRITABLE_BOOK, "프리셋", "6단계");
+        closeButton(26);
+    }
+
+    private void category(int slot, Material icon, String name, String description, boolean allowed, Supplier<Menu> target) {
+        if (!allowed) {
+            set(slot, ItemBuilder.of(icon).name("<dark_gray>" + name).lore(description, "", "<red>권한이 없습니다.").build(),
+                    click -> {
+                        playError();
+                        Messages.send(viewer, "<red>권한이 없습니다.");
+                    });
+            return;
+        }
+        set(slot, ItemBuilder.of(icon).name("<gold>" + name).lore(description, "", "<white>클릭</white>: 열기").build(),
+                click -> {
+                    playClick();
+                    menus.open(target.get());
+                });
+    }
+}

@@ -3,6 +3,8 @@ package kr.fhmc.battleroyale;
 import kr.fhmc.battleroyale.command.AdminCommand;
 import kr.fhmc.battleroyale.config.GameSettings;
 import kr.fhmc.battleroyale.game.GameManager;
+import kr.fhmc.battleroyale.gui.MenuListener;
+import kr.fhmc.battleroyale.gui.MenuManager;
 import kr.fhmc.battleroyale.listener.CombatListener;
 import kr.fhmc.battleroyale.listener.LobbyProtectionListener;
 import kr.fhmc.battleroyale.listener.PlayerConnectionListener;
@@ -15,6 +17,7 @@ import org.bukkit.plugin.java.JavaPlugin;
 public final class BattleRoyalePlugin extends JavaPlugin {
 
     private GameManager game;
+    private MenuManager menus;
 
     @Override
     public void onEnable() {
@@ -27,19 +30,25 @@ public final class BattleRoyalePlugin extends JavaPlugin {
         worlds.cleanupLeftovers();
 
         game = new GameManager(this, settings, worlds);
+        menus = new MenuManager(this, game, settings);
 
         PluginManager pm = getServer().getPluginManager();
         pm.registerEvents(new PlayerConnectionListener(game), this);
         pm.registerEvents(new CombatListener(game), this);
-        pm.registerEvents(new LobbyProtectionListener(settings), this);
+        pm.registerEvents(new LobbyProtectionListener(settings, menus), this);
+        pm.registerEvents(new MenuListener(), this);
+        pm.registerEvents(menus.chatInput(), this);
 
-        new AdminCommand(this, game).register();
+        new AdminCommand(this, game, menus).register();
         game.enable();
         getLogger().info("배틀로얄 플러그인이 활성화되었습니다.");
     }
 
     @Override
     public void onDisable() {
+        if (menus != null) {
+            menus.closeAll();
+        }
         if (game != null) {
             game.disable();
         }

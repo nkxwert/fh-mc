@@ -1,0 +1,97 @@
+package kr.fhmc.battleroyale.gui;
+
+import io.papermc.paper.event.player.AsyncChatEvent;
+import kr.fhmc.battleroyale.util.Messages;
+import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
+import org.bukkit.Bukkit;
+import org.bukkit.entity.Player;
+import org.bukkit.event.EventHandler;
+import org.bukkit.event.EventPriority;
+import org.bukkit.event.Listener;
+import org.bukkit.event.player.PlayerQuitEvent;
+import org.bukkit.plugin.Plugin;
+import org.bukkit.scheduler.BukkitTask;
+
+import java.util.Map;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Function;
+
+/**
+ * 메뉴에서 채팅으로 값을 입력받습니다.
+ * 입력한 채팅은 다른 사람에게 보이지 않으며, 60초가 지나거나 "취소"를 입력하면 취소됩니다.
+ */
+public final class ChatInput implements Listener {
+
+    private static final int TIMEOUT_SECONDS = 60;
+
+    private record Pending(Function<String, String> handler, Menu reopen, BukkitTask timeout) {
+    }
+
+    private final Plugin plugin;
+    private final MenuManager menus;
+    private final Map<UUID, Pending> pending = new ConcurrentHashMap<>();
+
+    ChatInput(Plugin plugin, MenuManager menus) {
+        this.plugin = plugin;
+        this.menus = menus;
+    }
+
+    void request(Player player, String prompt, Function<String, String> handler, Menu reopen) {
+        Bukkit.getScheduler().runTask(plugin, () -> {
+            cancel(player.getUniqueId());
+            player.closeInventory();
+            BukkitTask timeout = Bukkit.getScheduler().runTaskLater(plugin, () -> {
+                if (pending.remove(player.getUniqueId()) != null && player.isOnline()) {
+                    Messages.send(player, "<red>입력 시간이 지나 취소되었습니다.");
+                    menus.open(reopen);
+                }
+            }, TIMEOUT_SECONDS * 20L);
+            pending.put(player.getUniqueId(), new Pending(handler, reopen, timeout));
+            Messages.send(player, prompt);
+            Messages.send(player, "<gray>채팅으로 입력하세요. <white>취소</white>를 입력하면 취소됩니다. <dark_gray>(" + TIMEOUT_SECONDS + "초)");
+        });
+    }
+
+    private void cancel(UUID id) {
+        Pending old = pending.remove(id);
+        if (old != null) {
+            old.timeout().cancel();
+        }
+    }
+
+    @EventHandler(priority = EventPriority.LOWEST)
+    public void onChat(AsyncChatEvent event) {
+        Player player = event.getPlayer();
+        Pending request = pending.get(player.getUniqueId());
+        if (request == null) {
+            return;
+        }
+        event.setCancelled(true);
+        String text = PlainTextComponentSerializer.plainText().serialize(event.message()).trim();
+        Bukkit.getScheduler().runTask(plugin, () -> {
+            if (pending.get(player.getUniqueId()) != request) {
+                return; // 이미 처리됨(시간 초과 등)
+            }
+            if (text.equals("취소") || text.equalsIgnoreCase("cancel")) {
+                cancel(player.getUniqueId());
+                Messages.send(player, "<gray>입력을 취소했습니다.");
+                menus.open(request.reopen());
+                return;
+            }
+            String error = request.handler().apply(text);
+            if (error != null) {
+                Messages.send(player, "<red>" + error + " <gray>다시 입력하거나 <white>취소</white>를 입력하세요.");
+                return;
+            }
+            cancel(player.getUniqueId());
+            Messages.send(player, "<green>설정했습니다.");
+            menus.open(request.reopen());
+        });
+    }
+
+    @EventHandler
+    public void onQuit(PlayerQuitEvent event) {
+        cancel(event.getPlayer().getUniqueId());
+    }
+}

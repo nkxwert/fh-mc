@@ -1,6 +1,6 @@
 # ─────────────────────────────────────────────
 #  배틀로얄 설정 파일
-#  2단계부터는 관리자 GUI에서 바꾸면 이 파일에 즉시 저장됩니다.
+#  관리자 GUI에서 값을 바꾸면 이 파일에 즉시 저장됩니다.
 #  시간 단위는 전부 "초"입니다.
 # ─────────────────────────────────────────────
 
@@ -61,15 +61,20 @@ border:
     - { wait: 120, target: 100, shrink: 180 }
     - { wait: 90,  target: 30,  shrink: 120 }
 
-kit:
-  # 광물 시간 시작 시 지급하는 경험치 레벨
-  level: 30
-  # 지급 아이템 (2단계에서 상자 GUI 편집 기능이 추가됩니다)
-  items:
-    - { material: enchanting_table, amount: 1 }
-    - { material: bookshelf, amount: 15 }
-    - { material: lapis_lazuli, amount: 32 }
-    - { material: cooked_beef, amount: 16 }
-  # 포션 효과. seconds가 0이면 광물 시간이 끝날 때까지 유지됩니다.
-  effects:
-    - { type: haste, amplifier: 1, seconds: 0 }
+teams:
+  # 팀전 설정 (메뉴와 저장은 2단계, 실제 팀전 동작은 3단계에서 적용됩니다)
+  # 방식: solo(개인전) / team(팀전)
+  mode: solo
+  # 팀 수(2~16)와 팀당 최대 인원
+  count: 4
+  size: 2
+  # 배정 방식: auto(자동) / manual(수동)
+  assignment: auto
+  # 1팀부터 차례로 쓰는 팀 색
+  colors: [red, blue, green, yellow, aqua, light_purple, gold, white, dark_green, dark_aqua, dark_purple, dark_red, gray, dark_blue, dark_gray, black]
+  # 팀 채팅 사용 여부
+  chat: true
+  # 아군 공격 허용 여부
+  friendly-fire: false
+
+# 기본 지급품은 kit.yml에 따로 저장됩니다(관리자 GUI → 지급품 편집).

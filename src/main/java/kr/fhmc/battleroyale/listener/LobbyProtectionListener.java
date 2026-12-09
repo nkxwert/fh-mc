@@ -1,9 +1,9 @@
 package kr.fhmc.battleroyale.listener;
 
 import kr.fhmc.battleroyale.config.GameSettings;
-import kr.fhmc.battleroyale.game.GameManager;
+import kr.fhmc.battleroyale.gui.MenuManager;
 import kr.fhmc.battleroyale.util.Items;
-import kr.fhmc.battleroyale.util.Messages;
+import kr.fhmc.battleroyale.util.Permissions;
 import org.bukkit.GameMode;
 import org.bukkit.World;
 import org.bukkit.entity.Player;
@@ -22,9 +22,11 @@ import org.bukkit.event.player.PlayerInteractEvent;
 public final class LobbyProtectionListener implements Listener {
 
     private final GameSettings settings;
+    private final MenuManager menus;
 
-    public LobbyProtectionListener(GameSettings settings) {
+    public LobbyProtectionListener(GameSettings settings, MenuManager menus) {
         this.settings = settings;
+        this.menus = menus;
     }
 
     private boolean inLobby(World world) {
@@ -80,11 +82,10 @@ public final class LobbyProtectionListener implements Listener {
         }
         event.setCancelled(true);
         Player player = event.getPlayer();
-        if (!player.hasPermission(GameManager.ADMIN_PERMISSION)) {
+        if (!Permissions.isAdmin(player)) {
             player.getInventory().remove(event.getItem());
             return;
         }
-        // TODO(2단계): 관리자 GUI 열기
-        Messages.send(player, "<yellow>관리자 GUI는 2단계에서 추가됩니다. 지금은 <white>/br</white> 명령어를 사용하세요.");
+        menus.openMain(player);
     }
 }

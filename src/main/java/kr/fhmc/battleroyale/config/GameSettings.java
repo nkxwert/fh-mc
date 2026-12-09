@@ -8,19 +8,28 @@ import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.file.FileConfiguration;
 import org.bukkit.plugin.java.JavaPlugin;
 
+import java.io.File;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Random;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.logging.Logger;
 
 /**
  * config.yml 전체를 담는 설정 객체.
  * 값이 잘못되면 경고를 남기고 안전한 기본값을 씁니다.
+ * set으로 시작하는 메서드는 값을 검증한 뒤 즉시 파일에 저장하고, 변경 알림을 보냅니다(열린 GUI 갱신용).
  */
 public final class GameSettings {
 
+    // ── 값 범위(GUI와 검증에서 함께 사용) ──
+    public static final int MAX_TEAMS = TeamColor.values().length;
+
     private final JavaPlugin plugin;
+    private final List<Runnable> listeners = new CopyOnWriteArrayList<>();
+    private final KitSettings kit;
 
     // 로비
     private String lobbyWorld;
@@ -51,14 +60,32 @@ public final class GameSettings {
     private double borderDamageBuffer;
     private List<BorderPhase> borderPhases;
 
-    // 지급품
-    private KitSettings kit;
+    // 팀
+    private TeamMode teamMode;
+    private int teamCount;
+    private int teamSize;
+    private TeamAssignment teamAssignment;
+    private List<TeamColor> teamColors;
+    private boolean teamChat;
+    private boolean friendlyFire;
 
     public GameSettings(JavaPlugin plugin) {
         this.plugin = plugin;
+        this.kit = new KitSettings(new File(plugin.getDataFolder(), "kit.yml"), plugin.getLogger(), this::notifyListeners);
     }
 
-    /** config.yml을 (다시) 읽어 들입니다. */
+    /** 설정이 바뀔 때마다 실행할 작업을 등록합니다. */
+    public void addChangeListener(Runnable listener) {
+        listeners.add(listener);
+    }
+
+    private void notifyListeners() {
+        listeners.forEach(Runnable::run);
+    }
+
+    // ───────────────────────── 읽기 ─────────────────────────
+
+    /** config.yml과 kit.yml을 (다시) 읽어 들입니다. */
     public void load() {
         plugin.saveDefaultConfig();
         plugin.reloadConfig();
@@ -67,34 +94,41 @@ public final class GameSettings {
 
         lobbyWorld = c.getString("lobby.world", "");
         lobbyLocation = c.getLocation("lobby.location");
-        minPlayers = Math.max(1, c.getInt("lobby.min-players", 2));
+        minPlayers = clamp(c.getInt("lobby.min-players", 2), 1, 100);
 
-        prepSeconds = Math.max(10, c.getInt("game.prep-seconds", 900));
-        killSeconds = Math.max(10, c.getInt("game.kill-seconds", 1500));
-        endSeconds = Math.max(3, c.getInt("game.end-seconds", 10));
-        reconnectSeconds = Math.max(0, c.getInt("game.reconnect-seconds", 60));
+        prepSeconds = clamp(c.getInt("game.prep-seconds", 900), 10, 7200);
+        killSeconds = clamp(c.getInt("game.kill-seconds", 1500), 10, 14400);
+        endSeconds = clamp(c.getInt("game.end-seconds", 10), 3, 120);
+        reconnectSeconds = clamp(c.getInt("game.reconnect-seconds", 60), 0, 1800);
 
         seed = c.getString("map.seed", "random");
-        mapSize = Math.max(100, c.getInt("map.size", 1000));
-        oreMultiplier = Math.max(0.0, c.getDouble("map.ore-multiplier", 1.0));
-        timeMode = TimeMode.parse(c.getString("map.time", "day"), TimeMode.DAY);
-        weatherMode = WeatherMode.parse(c.getString("map.weather", "clear"), WeatherMode.CLEAR);
-        try {
-            difficulty = Difficulty.valueOf(c.getString("map.difficulty", "normal").toUpperCase());
-        } catch (IllegalArgumentException e) {
-            log.warning("map.difficulty 값이 올바르지 않아 normal을 사용합니다.");
-            difficulty = Difficulty.NORMAL;
-        }
+        mapSize = clamp(c.getInt("map.size", 1000), 100, 20000);
+        oreMultiplier = clamp(c.getDouble("map.ore-multiplier", 1.0), 0.0, 10.0);
+        timeMode = parseEnum(TimeMode.class, c.getString("map.time"), TimeMode.DAY);
+        weatherMode = parseEnum(WeatherMode.class, c.getString("map.weather"), WeatherMode.CLEAR);
+        difficulty = parseEnum(Difficulty.class, c.getString("map.difficulty"), Difficulty.NORMAL);
 
-        spawnMinDistance = Math.max(0, c.getInt("spawn.min-distance", 150));
-        spawnMaxAttempts = Math.max(5, c.getInt("spawn.max-attempts", 40));
+        spawnMinDistance = clamp(c.getInt("spawn.min-distance", 150), 0, 5000);
+        spawnMaxAttempts = clamp(c.getInt("spawn.max-attempts", 40), 5, 1000);
 
-        borderStartSize = Math.max(0, c.getDouble("border.start-size", 0));
-        borderDamageAmount = Math.max(0, c.getDouble("border.damage-amount", 1.0));
-        borderDamageBuffer = Math.max(0, c.getDouble("border.damage-buffer", 0.0));
+        borderStartSize = clamp(c.getDouble("border.start-size", 0), 0, 20000);
+        borderDamageAmount = clamp(c.getDouble("border.damage-amount", 1.0), 0, 100);
+        borderDamageBuffer = clamp(c.getDouble("border.damage-buffer", 0.0), 0, 1000);
         borderPhases = loadPhases(c, log);
 
-        kit = KitSettings.load(c.getConfigurationSection("kit"), log);
+        teamMode = parseEnum(TeamMode.class, c.getString("teams.mode"), TeamMode.SOLO);
+        teamCount = clamp(c.getInt("teams.count", 4), 2, MAX_TEAMS);
+        teamSize = clamp(c.getInt("teams.size", 2), 1, 50);
+        teamAssignment = parseEnum(TeamAssignment.class, c.getString("teams.assignment"), TeamAssignment.AUTO);
+        teamColors = loadTeamColors(c.getStringList("teams.colors"));
+        teamChat = c.getBoolean("teams.chat", true);
+        friendlyFire = c.getBoolean("teams.friendly-fire", false);
+
+        if (kit.load(c.getConfigurationSection("kit"))) {
+            c.set("kit", null);
+            plugin.saveConfig();
+        }
+        notifyListeners();
     }
 
     private static List<BorderPhase> loadPhases(ConfigurationSection c, Logger log) {
@@ -112,12 +146,191 @@ public final class GameSettings {
         return List.copyOf(phases);
     }
 
-    /** 로비 위치를 저장합니다. */
+    /** 저장된 팀 색 목록을 읽고, 부족하면 쓰지 않은 색으로 채워 항상 16개를 유지합니다. */
+    private static List<TeamColor> loadTeamColors(List<String> names) {
+        List<TeamColor> colors = new ArrayList<>();
+        for (String name : names) {
+            TeamColor color = parseEnum(TeamColor.class, name, null);
+            if (color != null) {
+                colors.add(color);
+            }
+        }
+        for (TeamColor color : TeamColor.values()) {
+            if (colors.size() >= MAX_TEAMS) {
+                break;
+            }
+            if (!colors.contains(color)) {
+                colors.add(color);
+            }
+        }
+        return colors.subList(0, MAX_TEAMS);
+    }
+
+    private static <E extends Enum<E>> E parseEnum(Class<E> type, String value, E fallback) {
+        if (value == null) {
+            return fallback;
+        }
+        try {
+            return Enum.valueOf(type, value.trim().toUpperCase(Locale.ROOT));
+        } catch (IllegalArgumentException e) {
+            return fallback;
+        }
+    }
+
+    private static int clamp(int value, int min, int max) {
+        return Math.max(min, Math.min(max, value));
+    }
+
+    private static double clamp(double value, double min, double max) {
+        return Math.max(min, Math.min(max, value));
+    }
+
+    // ───────────────────────── 저장 ─────────────────────────
+
+    private void put(String path, Object value) {
+        plugin.getConfig().set(path, value);
+        plugin.saveConfig();
+        notifyListeners();
+    }
+
+    private static String lower(Enum<?> e) {
+        return e.name().toLowerCase(Locale.ROOT);
+    }
+
     public void setLobbyLocation(Location location) {
         this.lobbyLocation = location.clone();
-        plugin.getConfig().set("lobby.location", this.lobbyLocation);
-        plugin.saveConfig();
+        put("lobby.location", this.lobbyLocation);
     }
+
+    public void setMinPlayers(int value) {
+        minPlayers = clamp(value, 1, 100);
+        put("lobby.min-players", minPlayers);
+    }
+
+    public void setPrepSeconds(int value) {
+        prepSeconds = clamp(value, 10, 7200);
+        put("game.prep-seconds", prepSeconds);
+    }
+
+    public void setKillSeconds(int value) {
+        killSeconds = clamp(value, 10, 14400);
+        put("game.kill-seconds", killSeconds);
+    }
+
+    public void setEndSeconds(int value) {
+        endSeconds = clamp(value, 3, 120);
+        put("game.end-seconds", endSeconds);
+    }
+
+    public void setReconnectSeconds(int value) {
+        reconnectSeconds = clamp(value, 0, 1800);
+        put("game.reconnect-seconds", reconnectSeconds);
+    }
+
+    /** "random" 또는 시드 값 */
+    public void setSeed(String value) {
+        seed = value == null || value.isBlank() ? "random" : value.trim();
+        put("map.seed", seed);
+    }
+
+    public void setMapSize(int value) {
+        mapSize = clamp(value, 100, 20000);
+        put("map.size", mapSize);
+    }
+
+    public void setOreMultiplier(double value) {
+        oreMultiplier = clamp(value, 0.0, 10.0);
+        put("map.ore-multiplier", oreMultiplier);
+    }
+
+    public void setTimeMode(TimeMode value) {
+        timeMode = value;
+        put("map.time", lower(value));
+    }
+
+    public void setWeatherMode(WeatherMode value) {
+        weatherMode = value;
+        put("map.weather", lower(value));
+    }
+
+    public void setDifficulty(Difficulty value) {
+        difficulty = value;
+        put("map.difficulty", lower(value));
+    }
+
+    public void setSpawnMinDistance(int value) {
+        spawnMinDistance = clamp(value, 0, 5000);
+        put("spawn.min-distance", spawnMinDistance);
+    }
+
+    /** 0이면 맵 크기와 같음 */
+    public void setBorderStartSize(double value) {
+        borderStartSize = clamp(value, 0, 20000);
+        put("border.start-size", borderStartSize);
+    }
+
+    public void setBorderDamageAmount(double value) {
+        borderDamageAmount = clamp(value, 0, 100);
+        put("border.damage-amount", borderDamageAmount);
+    }
+
+    public void setBorderDamageBuffer(double value) {
+        borderDamageBuffer = clamp(value, 0, 1000);
+        put("border.damage-buffer", borderDamageBuffer);
+    }
+
+    public void setBorderPhases(List<BorderPhase> phases) {
+        borderPhases = List.copyOf(phases);
+        List<Map<String, Object>> list = new ArrayList<>();
+        for (BorderPhase p : borderPhases) {
+            list.add(Map.of("wait", p.waitSeconds(), "target", p.targetSize(), "shrink", p.shrinkSeconds()));
+        }
+        put("border.phases", list);
+    }
+
+    public void setTeamMode(TeamMode value) {
+        teamMode = value;
+        put("teams.mode", lower(value));
+    }
+
+    public void setTeamCount(int value) {
+        teamCount = clamp(value, 2, MAX_TEAMS);
+        put("teams.count", teamCount);
+    }
+
+    public void setTeamSize(int value) {
+        teamSize = clamp(value, 1, 50);
+        put("teams.size", teamSize);
+    }
+
+    public void setTeamAssignment(TeamAssignment value) {
+        teamAssignment = value;
+        put("teams.assignment", lower(value));
+    }
+
+    /** index번 팀(0부터)의 색을 바꿉니다. 다른 팀이 쓰던 색이면 서로 맞바꿉니다. */
+    public void setTeamColor(int index, TeamColor color) {
+        List<TeamColor> colors = new ArrayList<>(teamColors);
+        int other = colors.indexOf(color);
+        if (other >= 0 && other != index) {
+            colors.set(other, colors.get(index));
+        }
+        colors.set(index, color);
+        teamColors = List.copyOf(colors);
+        put("teams.colors", teamColors.stream().map(GameSettings::lower).toList());
+    }
+
+    public void setTeamChat(boolean value) {
+        teamChat = value;
+        put("teams.chat", value);
+    }
+
+    public void setFriendlyFire(boolean value) {
+        friendlyFire = value;
+        put("teams.friendly-fire", value);
+    }
+
+    // ───────────────────────── 계산된 값 ─────────────────────────
 
     /** 로비 월드. 설정값이 없거나 잘못되면 서버 기본 월드를 씁니다. */
     public World lobbyWorld() {
@@ -141,23 +354,33 @@ public final class GameSettings {
         return lobbyWorld().getSpawnLocation().add(0.5, 0, 0.5);
     }
 
-    /** 이번 판에 쓸 시드. "random"이거나 숫자가 아니면 무작위 시드를 만듭니다. */
+    public boolean isRandomSeed() {
+        return seed == null || seed.isBlank() || seed.equalsIgnoreCase("random");
+    }
+
+    /** 이번 판에 쓸 시드. "random"이면 무작위, 숫자가 아니면 바닐라처럼 문자열 해시를 씁니다. */
     public long resolveSeed() {
-        if (seed != null && !seed.isBlank() && !seed.equalsIgnoreCase("random")) {
-            try {
-                return Long.parseLong(seed.trim());
-            } catch (NumberFormatException e) {
-                // 숫자가 아닌 문자열은 바닐라처럼 해시값을 시드로 씁니다.
-                return seed.trim().hashCode();
-            }
+        if (isRandomSeed()) {
+            return new Random().nextLong();
         }
-        return new Random().nextLong();
+        try {
+            return Long.parseLong(seed.trim());
+        } catch (NumberFormatException e) {
+            return seed.trim().hashCode();
+        }
     }
 
     /** 킬타임 시작 시 자기장 크기 */
     public double borderStartSize() {
         return borderStartSize > 0 ? borderStartSize : mapSize;
     }
+
+    /** 설정에 저장된 원래 값(0 = 맵 크기) */
+    public double rawBorderStartSize() {
+        return borderStartSize;
+    }
+
+    // ───────────────────────── 조회 ─────────────────────────
 
     public int minPlayers() { return minPlayers; }
     public int prepSeconds() { return prepSeconds; }
@@ -175,5 +398,12 @@ public final class GameSettings {
     public double borderDamageAmount() { return borderDamageAmount; }
     public double borderDamageBuffer() { return borderDamageBuffer; }
     public List<BorderPhase> borderPhases() { return borderPhases; }
+    public TeamMode teamMode() { return teamMode; }
+    public int teamCount() { return teamCount; }
+    public int teamSize() { return teamSize; }
+    public TeamAssignment teamAssignment() { return teamAssignment; }
+    public List<TeamColor> teamColors() { return teamColors; }
+    public boolean teamChat() { return teamChat; }
+    public boolean friendlyFire() { return friendlyFire; }
     public KitSettings kit() { return kit; }
 }

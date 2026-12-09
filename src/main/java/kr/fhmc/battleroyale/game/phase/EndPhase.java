@@ -27,7 +27,7 @@ public final class EndPhase extends GamePhase {
     private final WinResult result;
 
     public EndPhase(GameManager game, World world, WinResult result) {
-        super(game, game.settings().endSeconds());
+        super(game, game.round().endSeconds());
         this.world = world;
         this.result = result;
     }

@@ -11,6 +11,7 @@ import kr.fhmc.battleroyale.game.phase.LobbyPhase;
 import kr.fhmc.battleroyale.game.phase.PrepPhase;
 import kr.fhmc.battleroyale.util.Items;
 import kr.fhmc.battleroyale.util.Messages;
+import kr.fhmc.battleroyale.util.Permissions;
 import kr.fhmc.battleroyale.util.PlayerReset;
 import kr.fhmc.battleroyale.world.GameWorldManager;
 import kr.fhmc.battleroyale.world.SpawnLocator;
@@ -42,8 +43,6 @@ import static kr.fhmc.battleroyale.util.Messages.ph;
  */
 public final class GameManager {
 
-    public static final String ADMIN_PERMISSION = "battleroyale.admin";
-
     private final BattleRoyalePlugin plugin;
     private final GameSettings settings;
     private final GameWorldManager worlds;
@@ -55,6 +54,8 @@ public final class GameManager {
     private final Map<UUID, Participant> participants = new LinkedHashMap<>();
     private final Map<UUID, Location> deathLocations = new HashMap<>();
     private int initialCount;
+    /** 이번 판에 고정된 설정(게임 시작 시 복사) */
+    private RoundConfig round;
 
     private GamePhase phase;
     private boolean paused;
@@ -137,6 +138,7 @@ public final class GameManager {
             return;
         }
         loading = true;
+        round = RoundConfig.of(settings);
         int token = ++loadingToken;
         Messages.broadcast("<yellow>게임 맵을 생성하는 중입니다... 잠시 서버가 멈출 수 있습니다.");
 
@@ -262,6 +264,7 @@ public final class GameManager {
         participants.clear();
         deathLocations.clear();
         initialCount = 0;
+        round = null;
     }
 
     // ───────────────────────── 참가자 ─────────────────────────
@@ -301,7 +304,7 @@ public final class GameManager {
     /** 킬타임 매초: 오프라인 참가자의 재접속 대기 시간을 셉니다. */
     public void tickOfflineParticipants() {
         for (Participant p : new ArrayList<>(participants.values())) {
-            if (p.alive() && !p.online() && p.tickOffline() > settings.reconnectSeconds()) {
+            if (p.alive() && !p.online() && p.tickOffline() > round.reconnectSeconds()) {
                 eliminate(p, null, "접속 종료");
                 if (!state().isRunning()) {
                     return;
@@ -338,12 +341,12 @@ public final class GameManager {
             return;
         }
         part.markOffline();
-        if (state() == GameState.KILL && settings.reconnectSeconds() <= 0) {
+        if (state() == GameState.KILL && round.reconnectSeconds() <= 0) {
             eliminate(part, null, "접속 종료");
             return;
         }
         Messages.broadcast("<white><name></white>님의 접속이 끊겼습니다. <dark_gray>(킬타임 중 <sec>초 안에 돌아오지 않으면 탈락)",
-                ph("name", player.getName()), ph("sec", settings.reconnectSeconds()));
+                ph("name", player.getName()), ph("sec", round.reconnectSeconds()));
     }
 
     public void handleDeath(PlayerDeathEvent event) {
@@ -389,7 +392,7 @@ public final class GameManager {
     public void sendToLobby(Player player) {
         PlayerReset.reset(player, GameMode.ADVENTURE);
         player.teleport(settings.lobbySpawn());
-        if (player.hasPermission(ADMIN_PERMISSION)) {
+        if (Permissions.isAdmin(player)) {
             player.getInventory().setItem(4, Items.adminStar());
         }
     }
@@ -438,6 +441,11 @@ public final class GameManager {
 
     public GameSettings settings() {
         return settings;
+    }
+
+    /** 이번 판 설정. 대기 중에는 현재 설정을 그대로 돌려줍니다. */
+    public RoundConfig round() {
+        return round != null ? round : RoundConfig.of(settings);
     }
 
     public GameWorldManager worlds() {

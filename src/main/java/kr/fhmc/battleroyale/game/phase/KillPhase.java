@@ -20,10 +20,10 @@ public final class KillPhase extends GamePhase {
     private final BorderController border;
 
     public KillPhase(GameManager game, World world) {
-        super(game, game.settings().killSeconds());
+        super(game, game.round().killSeconds());
         this.world = world;
         this.border = new BorderController(world,
-                new BorderSchedule(game.settings().borderStartSize(), game.settings().borderPhases()));
+                new BorderSchedule(game.round().borderStartSize(), game.round().borderPhases()));
     }
 
     @Override
@@ -33,6 +33,11 @@ public final class KillPhase extends GamePhase {
 
     public BorderController border() {
         return border;
+    }
+
+    /** 이번 판 자기장 단계 설정(index번째) */
+    public kr.fhmc.battleroyale.config.BorderPhase schedulePhase(int index) {
+        return game.round().borderPhases().get(index);
     }
 
     @Override
