@@ -1,0 +1,114 @@
+# ─────────────────────────────────────────────
+#  배틀로얄 설정 파일
+#  관리자 GUI에서 값을 바꾸면 이 파일에 즉시 저장됩니다.
+#  시간 단위는 전부 "초"입니다.
+# ─────────────────────────────────────────────
+
+lobby:
+  # 로비로 쓸 월드 이름. 비워두면 서버 기본 월드를 씁니다.
+  world: ""
+  # 로비 도착 위치. /br setlobby 로 지정하며, 없으면 로비 월드의 스폰을 씁니다.
+  location: null
+  # 게임을 시작할 수 있는 최소 인원
+  min-players: 2
+
+game:
+  # 광물 시간(PvP 금지) 길이
+  prep-seconds: 900
+  # 킬타임 길이. 이 시간 안에 승부가 안 나면 무승부로 끝납니다.
+  kill-seconds: 1500
+  # 승리 연출 후 로비로 돌아가기까지의 시간
+  end-seconds: 10
+  # 킬타임 중 접속이 끊긴 참가자가 이 시간 안에 돌아오지 않으면 탈락합니다.
+  # (광물 시간에는 언제든 재접속하면 그대로 복귀합니다.)
+  reconnect-seconds: 60
+  # 살아 있는 참가자가 게임 월드 밖(로비 등)으로 나가면 이 시간 뒤 원래 자리로 되돌립니다.
+  # 0이면 되돌리지 않습니다. 어느 월드에서 죽든 탈락은 그대로 처리됩니다.
+  return-seconds: 3
+
+map:
+  # random 이면 매 판 무작위, 숫자를 적으면 그 시드로 생성합니다.
+  seed: random
+  # 맵(월드보더) 한 변의 길이(블록)
+  size: 1000
+  # 광물 배율. 1.0 = 바닐라, 2.0 = 약 두 배, 0.5 = 약 절반
+  ore-multiplier: 1.0
+  # 시간대: day(낮 고정), noon(정오 고정), night(밤 고정), cycle(흐름)
+  time: day
+  # 날씨: clear(맑음 고정), rain(비 고정), thunder(뇌우 고정), cycle(자연 변화)
+  weather: clear
+  # 난이도: peaceful, easy, normal, hard
+  difficulty: normal
+
+spawn:
+  # 참가자끼리 떨어져야 하는 최소 거리. 자리가 부족하면 자동으로 조금씩 줄입니다.
+  min-distance: 150
+  # 한 사람의 자리를 찾을 때 시도 횟수(넘으면 최소 거리를 20% 줄여 다시 시도)
+  max-attempts: 40
+
+border:
+  # 킬타임 시작 시 자기장 크기. 0이면 맵 크기와 같습니다.
+  start-size: 0
+  # 자기장 밖에서 1블록당 받는 초당 피해
+  damage-amount: 1.0
+  # 자기장 밖에서 피해 없이 버틸 수 있는 거리
+  damage-buffer: 0.0
+  # 자기장 밖에 있으면 거리와 상관없이 매초 추가로 받는 피해(0이면 없음)
+  # 바닐라 피해는 경계 바로 밖에서 거의 0이라, 경계에 붙어 버티는 것을 막을 때 씁니다.
+  base-damage: 0.0
+  # 자기장과 이 거리(블록) 안으로 가까워지면 화면 가장자리가 붉어집니다.
+  warning-distance: 8
+  # 줄어드는 자기장이 이 시간(초) 안에 닿을 위치에 있어도 경고합니다.
+  warning-seconds: 15
+  # 자기장 밖에 있는 생존자에게 "⚠ 자기장 밖!" 알림(액션바·소리)
+  outside-alert: true
+  # 단계별 축소. 위에서부터 차례로 진행됩니다.
+  #   wait   : 축소 시작 전 멈춰 있는 시간
+  #   target : 이 단계에서 줄어들 최종 크기(한 변 길이)
+  #   shrink : 축소에 걸리는 시간
+  # 마지막 단계의 target이 최종 크기입니다.
+  phases:
+    - { wait: 60,  target: 600, shrink: 300 }
+    - { wait: 120, target: 300, shrink: 240 }
+    - { wait: 120, target: 100, shrink: 180 }
+    - { wait: 90,  target: 30,  shrink: 120 }
+
+teams:
+  # 팀전 설정
+  # 방식: solo(개인전) / team(팀전)
+  mode: solo
+  # 팀 수(2~16)와 팀당 최대 인원
+  count: 4
+  size: 2
+  # 배정 방식: auto(자동) / manual(수동)
+  assignment: auto
+  # 1팀부터 차례로 쓰는 팀 색
+  colors: [red, blue, green, yellow, aqua, light_purple, gold, white, dark_green, dark_aqua, dark_purple, dark_red, gray, dark_blue, dark_gray, black]
+  # 팀 채팅 사용 여부
+  chat: true
+  # 아군 공격 허용 여부
+  friendly-fire: false
+
+rules:
+  # 켜 둔 특수 규칙 목록(여러 개 동시 적용 가능)
+  #   auto_smelt(자동 제련), double_ores(광물 2배), no_regen(자연 회복 없음),
+  #   golden_head(처치 시 골든 헤드), no_fall(낙하 데미지 없음), speed(신속 모드),
+  #   random_events(랜덤 이벤트)
+  modifiers: []
+  # 기본 공격 속도(공속). 4 = 바닐라, 1024 = 쿨타임 없음(1.8 방식)
+  attack-speed: 4.0
+  # 화로·용광로·훈연기 제련 속도 배율. 2 = 두 배 빠르게
+  furnace-speed: 1.0
+  # 랜덤 이벤트 평균 간격(실제로는 ±25% 범위에서 무작위)
+  random-event-seconds: 180
+
+stats:
+  # K/D 순위에 오르기 위한 최소 판 수(몇 판만 하고 1등 하는 것 방지)
+  kd-min-games: 5
+  # 로비 순위판 갱신 간격. 판이 끝날 때도 바로 갱신됩니다.
+  leaderboard-refresh-seconds: 300
+
+# 로비 순위판(TextDisplay) 위치. /br 순위판 <승리|킬|KD> 로 지정합니다.
+leaderboards: {}
+
+# 기본 지급품은 kit.yml, 보급 상자 내용은 supply.yml에 따로 저장됩니다(관리자 GUI에서 편집).
