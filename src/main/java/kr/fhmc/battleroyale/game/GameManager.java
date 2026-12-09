@@ -83,6 +83,9 @@ public final class GameManager {
     /** 비동기 채팅 이벤트에서도 읽으므로 동시성 안전한 맵 */
     private final Map<UUID, Participant> participants = new ConcurrentHashMap<>();
     private final Map<UUID, Location> deathLocations = new HashMap<>();
+    /** 게임 월드 이탈 감시: 마지막으로 게임 월드에 있던 위치, 밖에 있었던 시간(초) */
+    private final Map<UUID, Location> lastGameLocations = new HashMap<>();
+    private final Map<UUID, Integer> outsideSeconds = new HashMap<>();
     /** 시작 인원(개인전) 또는 시작 팀 수(팀전) */
     private int initialCount;
     /** 이번 판에 고정된 설정(게임 시작 시 복사) */
@@ -150,6 +153,9 @@ public final class GameManager {
             if (state().isRunning()) {
                 modifiers.onSecond();
             }
+        }
+        if (state().isRunning()) {
+            checkOutsideGameWorld();
         }
         sidebar.update();
         bossBar.update();
@@ -254,6 +260,8 @@ public final class GameManager {
     private void beginPrep(World world, List<Location> spawns, List<Player> players, List<List<UUID>> layout) {
         participants.clear();
         deathLocations.clear();
+        lastGameLocations.clear();
+        outsideSeconds.clear();
         teamPlacement.clear();
         frozenUntil.clear();
         multiKills.clear();
@@ -449,6 +457,8 @@ public final class GameManager {
         worlds.deleteCurrent();
         participants.clear();
         deathLocations.clear();
+        lastGameLocations.clear();
+        outsideSeconds.clear();
         frozenUntil.clear();
         initialCount = 0;
         round = null;
@@ -640,6 +650,52 @@ public final class GameManager {
             Messages.title(player, "<dark_red><bold>최후의 결투</bold>", "<a> <gray>vs</gray> <b>", ph("a", a), ph("b", b));
             player.playSound(player.getLocation(), Sound.ENTITY_WITHER_SPAWN, 0.6f, 1f);
         }
+    }
+
+    // ───────────────────────── 게임 월드 이탈 ─────────────────────────
+
+    /**
+     * 살아 있는 참가자가 게임 월드 밖(관리자 /tp 등)에 있으면 설정한 시간 뒤 마지막 위치로 되돌립니다.
+     * 일시정지 중에도 동작합니다. 밖에서 죽어도 탈락은 그대로 처리됩니다(handleDeath).
+     */
+    private void checkOutsideGameWorld() {
+        World world = worlds.current();
+        if (world == null || round == null) {
+            return;
+        }
+        int limit = round.returnSeconds();
+        for (Participant part : participants.values()) {
+            Player player = Bukkit.getPlayer(part.id());
+            if (player == null || !part.alive() || player.isDead()) {
+                continue;
+            }
+            if (Worlds.same(player.getWorld(), world)) {
+                lastGameLocations.put(part.id(), player.getLocation());
+                outsideSeconds.remove(part.id());
+                continue;
+            }
+            if (limit <= 0) {
+                continue;
+            }
+            int seconds = outsideSeconds.merge(part.id(), 1, Integer::sum);
+            if (seconds == 1) {
+                Messages.send(player, "<yellow>게임 월드 밖에 있습니다. <white><sec>초</white> 뒤 원래 자리로 돌아갑니다.",
+                        ph("sec", limit));
+            }
+            if (seconds >= limit) {
+                outsideSeconds.remove(part.id());
+                Location back = lastGameLocations.get(part.id());
+                player.teleport(back != null && Worlds.same(back.getWorld(), world) ? back : spectatorSpawn());
+                Messages.send(player, "<green>게임 월드로 돌아왔습니다.");
+                plugin.getLogger().info(player.getName() + "님이 게임 월드 밖에 있어 원래 자리로 되돌렸습니다.");
+            }
+        }
+    }
+
+    /** 게임 진행 중 살아 있는 참가자인지(로비 보호 제외 판단용) */
+    public boolean isAliveParticipant(Player player) {
+        Participant part = participants.get(player.getUniqueId());
+        return state().isRunning() && part != null && part.alive();
     }
 
     // ───────────────────────── 시작 카운트다운 ─────────────────────────

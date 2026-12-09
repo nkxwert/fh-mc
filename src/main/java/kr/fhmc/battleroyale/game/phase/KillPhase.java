@@ -1,16 +1,24 @@
 package kr.fhmc.battleroyale.game.phase;
 
-import kr.fhmc.battleroyale.util.Worlds;
 import kr.fhmc.battleroyale.border.BorderController;
 import kr.fhmc.battleroyale.border.BorderSchedule;
+import kr.fhmc.battleroyale.config.BorderPhase;
 import kr.fhmc.battleroyale.game.GameManager;
 import kr.fhmc.battleroyale.game.GameState;
+import kr.fhmc.battleroyale.game.Participant;
 import kr.fhmc.battleroyale.game.WinResult;
 import kr.fhmc.battleroyale.util.Messages;
 import kr.fhmc.battleroyale.util.TimeFormat;
+import kr.fhmc.battleroyale.util.Worlds;
+import org.bukkit.Bukkit;
 import org.bukkit.GameRules;
+import org.bukkit.Location;
 import org.bukkit.Sound;
 import org.bukkit.World;
+import org.bukkit.WorldBorder;
+import org.bukkit.damage.DamageSource;
+import org.bukkit.damage.DamageType;
+import org.bukkit.entity.Player;
 
 import static kr.fhmc.battleroyale.util.Messages.ph;
 
@@ -37,7 +45,7 @@ public final class KillPhase extends GamePhase {
     }
 
     /** 이번 판 자기장 단계 설정(index번째) */
-    public kr.fhmc.battleroyale.config.BorderPhase schedulePhase(int index) {
+    public BorderPhase schedulePhase(int index) {
         return game.round().borderPhases().get(index);
     }
 
@@ -53,8 +61,8 @@ public final class KillPhase extends GamePhase {
                 ph("time", TimeFormat.korean(totalSeconds())));
         border.start();
         // 자기장 가까이 가면 화면 가장자리가 붉어집니다.
-        world.getWorldBorder().setWarningDistance(8);
-        world.getWorldBorder().setWarningTimeTicks(15 * 20);
+        world.getWorldBorder().setWarningDistance(game.round().borderWarningDistance());
+        world.getWorldBorder().setWarningTimeTicks(game.round().borderWarningSeconds() * 20);
         game.modifiers().onKillStart(world);
     }
 
@@ -70,19 +78,34 @@ public final class KillPhase extends GamePhase {
         warnOutsideBorder();
     }
 
-    /** 자기장 밖에 있는 생존자에게 경고 */
+    /** 자기장 밖에 있는 생존자: 경고 알림과 기본 피해 */
     private void warnOutsideBorder() {
-        var worldBorder = world.getWorldBorder();
-        for (var part : game.participants()) {
-            org.bukkit.entity.Player player = org.bukkit.Bukkit.getPlayer(part.id());
-            if (player == null || !part.alive() || !Worlds.same(player.getWorld(), world)) {
+        WorldBorder worldBorder = world.getWorldBorder();
+        boolean alert = game.round().borderOutsideAlert();
+        double baseDamage = game.round().borderBaseDamage();
+        for (Participant part : game.participants()) {
+            Player player = Bukkit.getPlayer(part.id());
+            if (player == null || !part.alive() || !Worlds.same(player.getWorld(), world)
+                    || worldBorder.isInside(player.getLocation())) {
                 continue;
             }
-            if (!worldBorder.isInside(player.getLocation())) {
+            if (alert) {
                 player.sendActionBar(Messages.mm("<red><bold>⚠ 자기장 밖!</bold></red> <yellow>안쪽으로 이동하세요"));
                 player.playSound(player.getLocation(), Sound.BLOCK_NOTE_BLOCK_BASS, 0.7f, 0.5f);
             }
+            if (baseDamage > 0 && distanceOutside(worldBorder, player.getLocation()) > worldBorder.getDamageBuffer()) {
+                // 자기장 피해로 처리 → 사망 원인 "자기장"
+                player.damage(baseDamage, DamageSource.builder(DamageType.OUTSIDE_BORDER).build());
+            }
         }
+    }
+
+    /** 자기장 경계 밖으로 나간 거리(안쪽이면 0) */
+    static double distanceOutside(WorldBorder border, Location loc) {
+        double half = border.getSize() / 2;
+        double dx = Math.abs(loc.getX() - border.getCenter().getX()) - half;
+        double dz = Math.abs(loc.getZ() - border.getCenter().getZ()) - half;
+        return Math.max(0, Math.max(dx, dz));
     }
 
     @Override

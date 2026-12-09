@@ -44,6 +44,7 @@ public final class GameSettings {
     private int killSeconds;
     private int endSeconds;
     private int reconnectSeconds;
+    private int returnSeconds;
 
     // 맵
     private String seed;
@@ -61,6 +62,10 @@ public final class GameSettings {
     private double borderStartSize;
     private double borderDamageAmount;
     private double borderDamageBuffer;
+    private double borderBaseDamage;
+    private int borderWarningDistance;
+    private int borderWarningSeconds;
+    private boolean borderOutsideAlert;
     private List<BorderPhase> borderPhases;
 
     // 팀
@@ -112,6 +117,7 @@ public final class GameSettings {
         killSeconds = clamp(c.getInt("game.kill-seconds", 1500), 10, 14400);
         endSeconds = clamp(c.getInt("game.end-seconds", 10), 3, 120);
         reconnectSeconds = clamp(c.getInt("game.reconnect-seconds", 60), 0, 1800);
+        returnSeconds = clamp(c.getInt("game.return-seconds", 3), 0, 60);
 
         seed = c.getString("map.seed", "random");
         mapSize = clamp(c.getInt("map.size", 1000), 100, 20000);
@@ -126,6 +132,10 @@ public final class GameSettings {
         borderStartSize = clamp(c.getDouble("border.start-size", 0), 0, 20000);
         borderDamageAmount = clamp(c.getDouble("border.damage-amount", 1.0), 0, 100);
         borderDamageBuffer = clamp(c.getDouble("border.damage-buffer", 0.0), 0, 1000);
+        borderBaseDamage = clamp(c.getDouble("border.base-damage", 0.0), 0, 100);
+        borderWarningDistance = clamp(c.getInt("border.warning-distance", 8), 0, 1000);
+        borderWarningSeconds = clamp(c.getInt("border.warning-seconds", 15), 0, 300);
+        borderOutsideAlert = c.getBoolean("border.outside-alert", true);
         borderPhases = loadPhases(c, log);
 
         teamMode = parseEnum(TeamMode.class, c.getString("teams.mode"), TeamMode.SOLO);
@@ -247,6 +257,12 @@ public final class GameSettings {
         put("game.reconnect-seconds", reconnectSeconds);
     }
 
+    /** 0이면 되돌리지 않음 */
+    public void setReturnSeconds(int value) {
+        returnSeconds = clamp(value, 0, 60);
+        put("game.return-seconds", returnSeconds);
+    }
+
     /** "random" 또는 시드 값 */
     public void setSeed(String value) {
         seed = value == null || value.isBlank() ? "random" : value.trim();
@@ -297,6 +313,26 @@ public final class GameSettings {
     public void setBorderDamageBuffer(double value) {
         borderDamageBuffer = clamp(value, 0, 1000);
         put("border.damage-buffer", borderDamageBuffer);
+    }
+
+    public void setBorderBaseDamage(double value) {
+        borderBaseDamage = clamp(value, 0, 100);
+        put("border.base-damage", borderBaseDamage);
+    }
+
+    public void setBorderWarningDistance(int value) {
+        borderWarningDistance = clamp(value, 0, 1000);
+        put("border.warning-distance", borderWarningDistance);
+    }
+
+    public void setBorderWarningSeconds(int value) {
+        borderWarningSeconds = clamp(value, 0, 300);
+        put("border.warning-seconds", borderWarningSeconds);
+    }
+
+    public void setBorderOutsideAlert(boolean value) {
+        borderOutsideAlert = value;
+        put("border.outside-alert", value);
     }
 
     public void setBorderPhases(List<BorderPhase> phases) {
@@ -434,6 +470,7 @@ public final class GameSettings {
     public int killSeconds() { return killSeconds; }
     public int endSeconds() { return endSeconds; }
     public int reconnectSeconds() { return reconnectSeconds; }
+    public int returnSeconds() { return returnSeconds; }
     public String seed() { return seed; }
     public int mapSize() { return mapSize; }
     public double oreMultiplier() { return oreMultiplier; }
@@ -444,6 +481,10 @@ public final class GameSettings {
     public int spawnMaxAttempts() { return spawnMaxAttempts; }
     public double borderDamageAmount() { return borderDamageAmount; }
     public double borderDamageBuffer() { return borderDamageBuffer; }
+    public double borderBaseDamage() { return borderBaseDamage; }
+    public int borderWarningDistance() { return borderWarningDistance; }
+    public int borderWarningSeconds() { return borderWarningSeconds; }
+    public boolean borderOutsideAlert() { return borderOutsideAlert; }
     public List<BorderPhase> borderPhases() { return borderPhases; }
     public TeamMode teamMode() { return teamMode; }
     public int teamCount() { return teamCount; }

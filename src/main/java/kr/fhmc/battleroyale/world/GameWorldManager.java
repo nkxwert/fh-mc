@@ -76,7 +76,8 @@ public final class GameWorldManager {
         border.setSize(settings.mapSize());
         border.setDamageAmount(settings.borderDamageAmount());
         border.setDamageBuffer(settings.borderDamageBuffer());
-        border.setWarningDistance(10);
+        border.setWarningDistance(settings.borderWarningDistance());
+        border.setWarningTimeTicks(settings.borderWarningSeconds() * 20);
 
         plugin.getLogger().info("게임 월드 생성 완료: " + name + " (시드 " + seed + ")");
         current = world;

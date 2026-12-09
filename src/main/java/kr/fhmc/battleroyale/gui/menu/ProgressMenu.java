@@ -22,8 +22,7 @@ public final class ProgressMenu extends Menu {
     static final NumberSpec RECONNECT = NumberSpec.seconds(0, 1800, 10, 60);
     static final NumberSpec MIN_PLAYERS = NumberSpec.integer(1, 100, 1, 5);
     static final NumberSpec BORDER_START = NumberSpec.integer(0, 20000, 50, 500);
-    static final NumberSpec DAMAGE = NumberSpec.decimal(0, 100, 0.5, 2, 1);
-    static final NumberSpec BUFFER = NumberSpec.integer(0, 1000, 1, 10);
+    static final NumberSpec RETURN = NumberSpec.seconds(0, 60, 1, 5);
 
     public ProgressMenu(MenuManager menus, Player viewer) {
         super(menus, viewer);
@@ -53,16 +52,27 @@ public final class ProgressMenu extends Menu {
         numberButton(13, Material.ENDER_PEARL, "재접속 대기", List.of("킬타임 중 접속이 끊긴 참가자를", "탈락시키기 전까지 기다리는 시간"),
                 RECONNECT, s::reconnectSeconds, v -> s.setReconnectSeconds((int) v),
                 v -> v == 0 ? "즉시 탈락" : TimeFormat.korean((int) v));
+        numberButton(14, Material.COMPASS, "이탈 복귀", List.of("살아 있는 참가자가 게임 월드 밖(로비 등)으로", "나가면 이 시간 뒤 원래 자리로 되돌립니다.",
+                        "<dark_gray>밖에서 죽어도 탈락은 그대로 처리됩니다."),
+                RETURN, s::returnSeconds, v -> s.setReturnSeconds((int) v),
+                v -> v == 0 ? "되돌리지 않음" : (int) v + "초 뒤");
         numberButton(15, Material.ARMOR_STAND, "최소 인원", List.of("게임을 시작할 수 있는 최소 접속자 수"),
                 MIN_PLAYERS, s::minPlayers, v -> s.setMinPlayers((int) v), v -> (int) v + "명");
 
         numberButton(19, Material.GLASS, "자기장 시작 크기", List.of("킬타임이 시작될 때 자기장 한 변의 길이", "0이면 맵 크기와 같습니다."),
                 BORDER_START, s::rawBorderStartSize, s::setBorderStartSize,
                 v -> v == 0 ? "맵 크기와 같음 (" + s.mapSize() + ")" : String.valueOf((int) v));
-        numberButton(20, Material.REDSTONE, "자기장 피해량", List.of("자기장 밖에서 1블록당 초당 피해"),
-                DAMAGE, s::borderDamageAmount, s::setBorderDamageAmount, null);
-        numberButton(21, Material.FEATHER, "피해 없는 거리", List.of("자기장 밖으로 나가도", "이 거리까지는 피해가 없습니다."),
-                BUFFER, s::borderDamageBuffer, s::setBorderDamageBuffer, v -> (int) v + "블록");
+        set(21, ItemBuilder.of(Material.REDSTONE_BLOCK).name("<gold>자기장 고급 설정").lore(
+                "거리 비례 피해: <white>" + BorderAdvancedMenu.DAMAGE.format(s.borderDamageAmount()),
+                "기본 피해: <white>" + (s.borderBaseDamage() == 0 ? "없음" : BorderAdvancedMenu.DAMAGE.format(s.borderBaseDamage())),
+                "피해 없는 거리: <white>" + (int) s.borderDamageBuffer() + "블록",
+                "경고: <white>" + s.borderWarningDistance() + "블록 · " + s.borderWarningSeconds() + "초",
+                "자기장 밖 알림: " + (s.borderOutsideAlert() ? "<green>켜짐" : "<red>꺼짐"),
+                "",
+                "<white>클릭</white>: 열기").build(), click -> {
+            playClick();
+            menus.open(new BorderAdvancedMenu(menus, viewer));
+        });
 
         List<String> phaseLore = new ArrayList<>(summary(s));
         phaseLore.add("");

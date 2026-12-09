@@ -37,6 +37,9 @@ public final class LobbyProtectionListener implements Listener {
     @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
     public void onDamage(EntityDamageEvent event) {
         if (event.getEntity() instanceof Player player && inLobby(player.getWorld())) {
+            if (menus.game().isAliveParticipant(player)) {
+                return; // 게임 중인 생존자는 로비에서도 보호하지 않음 → 죽으면 탈락
+            }
             event.setCancelled(true);
             if (event.getCause() == EntityDamageEvent.DamageCause.VOID) {
                 player.teleport(settings.lobbySpawn());
