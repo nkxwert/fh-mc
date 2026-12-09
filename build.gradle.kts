@@ -19,6 +19,8 @@ dependencies {
 
     testImplementation(platform("org.junit:junit-bom:5.13.4"))
     testImplementation("org.junit.jupiter:junit-jupiter")
+    // 서버(Paper)에는 SQLite 드라이버가 들어 있으므로 테스트에서만 추가합니다.
+    testImplementation("org.xerial:sqlite-jdbc:3.49.1.0")
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")
 }
 

@@ -14,7 +14,12 @@ import kr.fhmc.battleroyale.game.phase.PrepPhase;
 import kr.fhmc.battleroyale.live.SupplyDrop;
 import kr.fhmc.battleroyale.modifier.ModifierManager;
 import kr.fhmc.battleroyale.util.Items;
+import kr.fhmc.battleroyale.stats.GamePlayerRecord;
+import kr.fhmc.battleroyale.stats.GameRecord;
+import kr.fhmc.battleroyale.stats.MatchSummary;
+import kr.fhmc.battleroyale.stats.StatsService;
 import kr.fhmc.battleroyale.util.Messages;
+import kr.fhmc.battleroyale.util.TimeFormat;
 import kr.fhmc.battleroyale.util.Permissions;
 import kr.fhmc.battleroyale.util.PlayerReset;
 import kr.fhmc.battleroyale.world.GameWorldManager;
@@ -63,6 +68,14 @@ public final class GameManager {
     private final TeamManager teams;
     private final ModifierManager modifiers;
     private final SupplyDrop supply;
+    private final StatsService stats;
+    /** 전적 저장이 끝난 뒤 실행(순위판 갱신 등) */
+    private Runnable onRecorded = () -> { };
+
+    /** 이번 판 시작 시각(광물 시간 시작, epoch 밀리초) */
+    private long roundStartedAt;
+    /** 팀전: 전멸한 팀의 순위(팀 번호 → 순위) */
+    private final Map<Integer, Integer> teamPlacement = new HashMap<>();
 
     /** 비동기 채팅 이벤트에서도 읽으므로 동시성 안전한 맵 */
     private final Map<UUID, Participant> participants = new ConcurrentHashMap<>();
@@ -81,8 +94,9 @@ public final class GameManager {
     private int loadingToken;
     private BukkitTask ticker;
 
-    public GameManager(BattleRoyalePlugin plugin, GameSettings settings, GameWorldManager worlds) {
+    public GameManager(BattleRoyalePlugin plugin, GameSettings settings, GameWorldManager worlds, StatsService stats) {
         this.plugin = plugin;
+        this.stats = stats;
         this.settings = settings;
         this.worlds = worlds;
         this.spawnLocator = new SpawnLocator(plugin.getLogger());
@@ -237,6 +251,8 @@ public final class GameManager {
     private void beginPrep(World world, List<Location> spawns, List<Player> players, List<List<UUID>> layout) {
         participants.clear();
         deathLocations.clear();
+        teamPlacement.clear();
+        roundStartedAt = System.currentTimeMillis();
         Map<UUID, Location> spawnOf = new HashMap<>();
         List<Location> shuffled = new ArrayList<>(spawns);
         java.util.Collections.shuffle(shuffled);
@@ -346,7 +362,78 @@ public final class GameManager {
         if (!state().isRunning()) {
             return;
         }
+        GameRecord record = buildRecord(result);
         transition(new EndPhase(this, worlds.current(), result));
+        // 승리 연출이 먼저 보이도록 2초 뒤 요약
+        Bukkit.getScheduler().runTaskLater(plugin, () -> {
+            if (state() == GameState.END) {
+                announceSummary(record);
+            }
+        }, 40L);
+        stats.record(record, onRecorded);
+    }
+
+    /** 이번 판 기록을 만듭니다(순위·생존 시간·MVP 포함). */
+    private GameRecord buildRecord(WinResult result) {
+        long now = System.currentTimeMillis();
+        boolean teamGame = round().isTeamGame();
+        List<GamePlayerRecord> list = new ArrayList<>();
+        for (Participant p : participants.values()) {
+            boolean won = result.winners().contains(p.id());
+            int placement;
+            if (won) {
+                placement = 1;
+            } else if (teamGame) {
+                // 무승부로 끝났을 때 살아남은 팀은 공동 1위
+                placement = aliveInTeam(p.team()) > 0 ? 1 : teamPlacement.getOrDefault(p.team(), initialCount);
+            } else {
+                placement = p.alive() ? 1 : p.placement();
+            }
+            long end = p.alive() ? now : p.eliminatedAt();
+            int survived = (int) Math.max(0, (end - roundStartedAt) / 1000);
+            list.add(new GamePlayerRecord(p.id(), p.name(), p.team(), p.kills(), p.deaths(), placement, survived, won, false));
+        }
+        list = MatchSummary.markMvp(list);
+        String text;
+        if (result.isDraw()) {
+            text = "무승부: " + result.reason();
+        } else if (result.team() >= 0) {
+            text = (result.team() + 1) + "팀 승리";
+        } else {
+            Participant winner = participants.get(result.winners().getFirst());
+            text = (winner != null ? winner.name() : "?") + " 승리";
+        }
+        int duration = (int) Math.max(0, (now - roundStartedAt) / 1000);
+        return new GameRecord(0, now, teamGame ? initialCount : 0, duration, text, result.isDraw(), list);
+    }
+
+    /** 판 종료 요약: MVP, 처치 순위, 개인 기록 */
+    private void announceSummary(GameRecord record) {
+        Messages.broadcast("<gold>━━━━━━ <bold>이번 판 요약</bold> ━━━━━━");
+        record.players().stream().filter(GamePlayerRecord::mvp).findFirst().ifPresent(mvp ->
+                Messages.broadcast("<yellow>⭐ MVP</yellow> <name> <gray>· 처치 <white><kills></white> · 생존 <white><time>",
+                        ph("name", teams.coloredName(mvp.id(), mvp.name())), ph("kills", mvp.kills()),
+                        ph("time", TimeFormat.clock(mvp.survivedSeconds()))));
+        List<GamePlayerRecord> ranking = MatchSummary.killRanking(record.players(), 5);
+        if (!ranking.isEmpty()) {
+            Messages.broadcast("<gray>처치 순위");
+            for (int i = 0; i < ranking.size(); i++) {
+                GamePlayerRecord r = ranking.get(i);
+                Messages.broadcast(" <yellow><n>.</yellow> <name> <gray>- <white><kills>킬",
+                        ph("n", i + 1), ph("name", teams.coloredName(r.id(), r.name())), ph("kills", r.kills()));
+            }
+        }
+        int outOf = record.teamGame() ? record.teamCount() : record.players().size();
+        for (GamePlayerRecord r : record.players()) {
+            Player player = Bukkit.getPlayer(r.id());
+            if (player != null) {
+                Messages.send(player, "<gray>내 기록: <white><place>위</white>/<out><unit> · 처치 <white><kills></white> · 생존 <white><time></white>"
+                                + (r.mvp() ? " <yellow>⭐MVP" : ""),
+                        ph("place", r.placement()), ph("out", outOf), ph("unit", record.teamGame() ? "팀" : "명"),
+                        ph("kills", r.kills()), ph("time", TimeFormat.clock(r.survivedSeconds())));
+            }
+        }
+        Messages.broadcast("<dark_gray>/전적 으로 지난 판 기록을 볼 수 있습니다.");
     }
 
     /** 모두 로비로 보내고 게임 월드를 지웁니다. */
@@ -413,6 +500,7 @@ public final class GameManager {
             Location spot = error == null ? spots.getFirst()
                     : world.getHighestBlockAt(0, 0, HeightMap.MOTION_BLOCKING_NO_LEAVES).getLocation().add(0.5, 1, 0.5);
             part.revive();
+            teamPlacement.remove(part.team());
             prepare(player);
             player.teleportAsync(spot).thenRun(() -> equip(player));
             Messages.title(player, "<green><bold>부활!</bold>", "<gray>관리자가 부활시켰습니다");
@@ -474,7 +562,11 @@ public final class GameManager {
         if (!victim.alive()) {
             return;
         }
-        victim.eliminate();
+        // 개인전 순위 = 탈락 직전 생존 인원(4명 중 첫 탈락이면 4위)
+        victim.eliminate(aliveCount(), System.currentTimeMillis());
+        if (round().isTeamGame() && victim.team() >= 0 && aliveInTeam(victim.team()) == 0) {
+            teamPlacement.put(victim.team(), aliveTeamCount() + 1);
+        }
         Participant killerPart = killer != null ? participants.get(killer.getUniqueId()) : null;
         if (killerPart != null && killerPart != victim) {
             killerPart.addKill();
@@ -664,6 +756,14 @@ public final class GameManager {
 
     public ModifierManager modifiers() {
         return modifiers;
+    }
+
+    public StatsService stats() {
+        return stats;
+    }
+
+    public void setOnRecorded(Runnable onRecorded) {
+        this.onRecorded = onRecorded;
     }
 
     public SupplyDrop supply() {

@@ -1,6 +1,9 @@
 package kr.fhmc.battleroyale;
 
 import kr.fhmc.battleroyale.command.AdminCommand;
+import kr.fhmc.battleroyale.command.StatsCommand;
+import kr.fhmc.battleroyale.display.LeaderboardDisplay;
+import kr.fhmc.battleroyale.stats.StatsService;
 import kr.fhmc.battleroyale.config.GameSettings;
 import kr.fhmc.battleroyale.game.GameManager;
 import kr.fhmc.battleroyale.gui.MenuListener;
@@ -20,6 +23,8 @@ public final class BattleRoyalePlugin extends JavaPlugin {
 
     private GameManager game;
     private MenuManager menus;
+    private StatsService stats;
+    private LeaderboardDisplay leaderboards;
 
     @Override
     public void onEnable() {
@@ -31,7 +36,10 @@ public final class BattleRoyalePlugin extends JavaPlugin {
         GameWorldManager worlds = new GameWorldManager(this);
         worlds.cleanupLeftovers();
 
-        game = new GameManager(this, settings, worlds);
+        stats = new StatsService(this);
+        stats.open();
+
+        game = new GameManager(this, settings, worlds, stats);
         menus = new MenuManager(this, game, settings);
 
         PluginManager pm = getServer().getPluginManager();
@@ -43,8 +51,14 @@ public final class BattleRoyalePlugin extends JavaPlugin {
         pm.registerEvents(new MenuListener(), this);
         pm.registerEvents(menus.chatInput(), this);
 
+        leaderboards = new LeaderboardDisplay(this, settings, stats);
+        pm.registerEvents(leaderboards, this);
+        game.setOnRecorded(leaderboards::refresh);
+
         new AdminCommand(this, game, menus).register();
+        new StatsCommand(this, menus).register();
         game.enable();
+        leaderboards.start();
         getLogger().info("배틀로얄 플러그인이 활성화되었습니다.");
     }
 
@@ -56,9 +70,19 @@ public final class BattleRoyalePlugin extends JavaPlugin {
         if (game != null) {
             game.disable();
         }
+        if (leaderboards != null) {
+            leaderboards.stop();
+        }
+        if (stats != null) {
+            stats.close(); // 저장 중인 판이 있으면 끝날 때까지 기다립니다.
+        }
     }
 
     public GameManager game() {
         return game;
+    }
+
+    public LeaderboardDisplay leaderboards() {
+        return leaderboards;
     }
 }

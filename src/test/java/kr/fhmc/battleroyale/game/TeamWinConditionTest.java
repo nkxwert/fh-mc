@@ -15,7 +15,7 @@ class TeamWinConditionTest {
     private static Participant member(int team, boolean alive) {
         Participant p = new Participant(UUID.randomUUID(), "p", team);
         if (!alive) {
-            p.eliminate();
+            p.eliminate(0, 0);
         }
         return p;
     }

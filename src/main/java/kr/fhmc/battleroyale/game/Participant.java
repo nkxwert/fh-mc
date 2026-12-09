@@ -11,6 +11,12 @@ public final class Participant {
     private int kills;
     private boolean online = true;
     private int offlineSeconds;
+    /** 탈락 횟수(부활 후 다시 탈락하면 2) */
+    private int deaths;
+    /** 마지막 탈락 시각(epoch 밀리초, 생존 중이면 -1) */
+    private long eliminatedAt = -1;
+    /** 개인전 순위(탈락 시점에 정해짐, 생존 중이면 0) */
+    private int placement;
     /** 팀 번호(0부터). 개인전이면 -1 */
     private final int team;
 
@@ -33,14 +39,28 @@ public final class Participant {
     public boolean online() { return online; }
     public int offlineSeconds() { return offlineSeconds; }
 
-    public void eliminate() {
+    public int deaths() { return deaths; }
+    public long eliminatedAt() { return eliminatedAt; }
+    public int placement() { return placement; }
+
+    /**
+     * 탈락 처리.
+     *
+     * @param placement 개인전 순위(탈락 직후 남은 인원 + 1)
+     */
+    public void eliminate(int placement, long now) {
         alive = false;
+        deaths++;
+        this.placement = placement;
+        this.eliminatedAt = now;
     }
 
     /** 관리자 부활 */
     public void revive() {
         alive = true;
         offlineSeconds = 0;
+        placement = 0;
+        eliminatedAt = -1;
     }
 
     public void addKill() {

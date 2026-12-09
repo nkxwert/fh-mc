@@ -77,6 +77,8 @@ public final class GameSettings {
     private double attackSpeed;
     private double furnaceSpeed;
     private int randomEventSeconds;
+    private int kdMinGames;
+    private int leaderboardRefreshSeconds;
 
     public GameSettings(JavaPlugin plugin) {
         this.plugin = plugin;
@@ -138,6 +140,8 @@ public final class GameSettings {
         attackSpeed = clamp(c.getDouble("rules.attack-speed", 4.0), 0.5, 1024);
         furnaceSpeed = clamp(c.getDouble("rules.furnace-speed", 1.0), 0.5, 20);
         randomEventSeconds = clamp(c.getInt("rules.random-event-seconds", 180), 30, 1800);
+        kdMinGames = clamp(c.getInt("stats.kd-min-games", 5), 1, 1000);
+        leaderboardRefreshSeconds = clamp(c.getInt("stats.leaderboard-refresh-seconds", 300), 30, 3600);
         supply.load();
 
         if (kit.load(c.getConfigurationSection("kit"))) {
@@ -455,4 +459,17 @@ public final class GameSettings {
     public double attackSpeed() { return attackSpeed; }
     public double furnaceSpeed() { return furnaceSpeed; }
     public int randomEventSeconds() { return randomEventSeconds; }
+    /** K/D 순위에 오르기 위한 최소 판 수 */
+    public int kdMinGames() { return kdMinGames; }
+    public int leaderboardRefreshSeconds() { return leaderboardRefreshSeconds; }
+
+    /** 로비 순위판 위치(없으면 null). id는 wins/kills/kd */
+    public Location leaderboardLocation(String id) {
+        return plugin.getConfig().getLocation("leaderboards." + id);
+    }
+
+    /** 순위판 위치 저장(null이면 삭제) */
+    public void setLeaderboardLocation(String id, Location location) {
+        put("leaderboards." + id, location);
+    }
 }

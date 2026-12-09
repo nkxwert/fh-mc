@@ -15,7 +15,7 @@ class SoloWinConditionTest {
     private static Participant player(String name, boolean alive) {
         Participant p = new Participant(UUID.randomUUID(), name);
         if (!alive) {
-            p.eliminate();
+            p.eliminate(0, 0);
         }
         return p;
     }

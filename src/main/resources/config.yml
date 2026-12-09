@@ -90,4 +90,13 @@ rules:
   # 랜덤 이벤트 평균 간격(실제로는 ±25% 범위에서 무작위)
   random-event-seconds: 180
 
+stats:
+  # K/D 순위에 오르기 위한 최소 판 수(몇 판만 하고 1등 하는 것 방지)
+  kd-min-games: 5
+  # 로비 순위판 갱신 간격. 판이 끝날 때도 바로 갱신됩니다.
+  leaderboard-refresh-seconds: 300
+
+# 로비 순위판(TextDisplay) 위치. /br 순위판 <승리|킬|KD> 로 지정합니다.
+leaderboards: {}
+
 # 기본 지급품은 kit.yml, 보급 상자 내용은 supply.yml에 따로 저장됩니다(관리자 GUI에서 편집).

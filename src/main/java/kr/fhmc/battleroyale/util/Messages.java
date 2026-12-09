@@ -46,6 +46,11 @@ public final class Messages {
     }
 
     /** 문자열 치환자. 사용자 입력(이름 등)은 태그로 해석되지 않게 그대로 넣습니다. */
+    /** 플레이어 이름 등 외부 문자열을 MiniMessage 문장에 그대로 넣을 때 태그로 해석되지 않게 합니다. */
+    public static String plainSafe(String text) {
+        return MM.escapeTags(text);
+    }
+
     public static TagResolver ph(String key, Object value) {
         return Placeholder.unparsed(key, String.valueOf(value));
     }

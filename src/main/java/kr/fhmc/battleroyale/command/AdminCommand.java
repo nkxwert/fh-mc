@@ -12,6 +12,7 @@ import kr.fhmc.battleroyale.game.GameManager;
 import kr.fhmc.battleroyale.game.GameState;
 import kr.fhmc.battleroyale.game.phase.KillPhase;
 import kr.fhmc.battleroyale.gui.MenuManager;
+import kr.fhmc.battleroyale.stats.StatCategory;
 import kr.fhmc.battleroyale.util.Messages;
 import kr.fhmc.battleroyale.util.Permissions;
 import kr.fhmc.battleroyale.util.TimeFormat;
@@ -62,6 +63,38 @@ public final class AdminCommand {
         sub(root, "status", "상태", Permissions::isAdmin, this::status);
         sub(root, "reload", "리로드", Permissions::canEditSettings, this::reload);
         sub(root, "setlobby", "로비설정", Permissions::canEditSettings, this::setLobby);
+        for (String name : new String[]{"leaderboard", "순위판"}) {
+            LiteralArgumentBuilder<CommandSourceStack> board = Commands.literal(name)
+                    .requires(src -> Permissions.canEditSettings(src.getSender()))
+                    .executes(ctx -> {
+                        boardHelp(ctx.getSource().getSender());
+                        return Command.SINGLE_SUCCESS;
+                    });
+            for (StatCategory category : StatCategory.values()) {
+                for (String label : boardLabels(category)) {
+                    board.then(Commands.literal(label).executes(ctx -> {
+                        placeBoard(ctx.getSource().getSender(), category);
+                        return Command.SINGLE_SUCCESS;
+                    }));
+                }
+            }
+            for (String remove : new String[]{"remove", "삭제"}) {
+                LiteralArgumentBuilder<CommandSourceStack> rm = Commands.literal(remove).executes(ctx -> {
+                    removeBoards(ctx.getSource().getSender(), StatCategory.values());
+                    return Command.SINGLE_SUCCESS;
+                });
+                for (StatCategory category : StatCategory.values()) {
+                    for (String label : boardLabels(category)) {
+                        rm.then(Commands.literal(label).executes(ctx -> {
+                            removeBoards(ctx.getSource().getSender(), new StatCategory[]{category});
+                            return Command.SINGLE_SUCCESS;
+                        }));
+                    }
+                }
+                board.then(rm);
+            }
+            root.then(board);
+        }
         return root.build();
     }
 
@@ -87,6 +120,8 @@ public final class AdminCommand {
                 {"status | 상태", "현재 게임 상태를 봅니다"},
                 {"reload | 리로드", "config.yml을 다시 읽습니다(대기 중에만)"},
                 {"setlobby | 로비설정", "지금 서 있는 곳을 로비 위치로 정합니다"},
+                {"순위판 <승리|킬|KD>", "지금 서 있는 곳에 TOP 10 순위판을 둡니다"},
+                {"순위판 삭제 [종류]", "순위판을 없앱니다(종류를 안 쓰면 전부)"},
         };
         for (String[] line : lines) {
             sender.sendMessage(Messages.mm(" <yellow>/br <cmd></yellow> <dark_gray>-</dark_gray> <gray><desc>",
@@ -127,6 +162,39 @@ public final class AdminCommand {
                         case FINISHED -> "완료";
                     }), ph("left", TimeFormat.korean(step.secondsLeft()))));
         }
+    }
+
+    private static List<String> boardLabels(StatCategory category) {
+        return switch (category) {
+            case WINS -> List.of("wins", "승리");
+            case KILLS -> List.of("kills", "킬");
+            case KD -> List.of("kd", "KD");
+        };
+    }
+
+    private void boardHelp(CommandSender sender) {
+        Messages.send(sender, "<gold>순위판 <gray>(로비 TOP 10 홀로그램)");
+        sender.sendMessage(Messages.mm(" <yellow>/br 순위판 <승리|킬|KD></yellow> <dark_gray>-</dark_gray> <gray>지금 위치에 두기(이미 있으면 옮기기)"));
+        sender.sendMessage(Messages.mm(" <yellow>/br 순위판 삭제 [승리|킬|KD]</yellow> <dark_gray>-</dark_gray> <gray>없애기"));
+    }
+
+    private void placeBoard(CommandSender sender, StatCategory category) {
+        if (!(sender instanceof Player player)) {
+            Messages.send(sender, "<red>게임 안에서만 쓸 수 있습니다.");
+            return;
+        }
+        plugin.leaderboards().place(category, player.getLocation().add(0, 1.8, 0));
+        Messages.send(sender, "<green><name> 순위판을 지금 위치에 두었습니다.", ph("name", category.displayName()));
+    }
+
+    private void removeBoards(CommandSender sender, StatCategory[] categories) {
+        int removed = 0;
+        for (StatCategory category : categories) {
+            if (plugin.leaderboards().remove(category)) {
+                removed++;
+            }
+        }
+        Messages.send(sender, removed > 0 ? "<green>순위판 <count>개를 없앴습니다." : "<gray>없앨 순위판이 없습니다.", ph("count", removed));
     }
 
     private void reload(CommandSender sender) {
