@@ -10,6 +10,8 @@ import org.bukkit.plugin.java.JavaPlugin;
 
 import java.io.File;
 import java.util.ArrayList;
+import java.util.LinkedHashSet;
+import java.util.Set;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -30,6 +32,7 @@ public final class GameSettings {
     private final JavaPlugin plugin;
     private final List<Runnable> listeners = new CopyOnWriteArrayList<>();
     private final KitSettings kit;
+    private final SupplySettings supply;
 
     // 로비
     private String lobbyWorld;
@@ -69,9 +72,16 @@ public final class GameSettings {
     private boolean teamChat;
     private boolean friendlyFire;
 
+    // 특수 규칙과 수치 규칙
+    private Set<String> enabledModifiers;
+    private double attackSpeed;
+    private double furnaceSpeed;
+    private int randomEventSeconds;
+
     public GameSettings(JavaPlugin plugin) {
         this.plugin = plugin;
         this.kit = new KitSettings(new File(plugin.getDataFolder(), "kit.yml"), plugin.getLogger(), this::notifyListeners);
+        this.supply = new SupplySettings(new File(plugin.getDataFolder(), "supply.yml"), plugin.getLogger(), this::notifyListeners);
     }
 
     /** 설정이 바뀔 때마다 실행할 작업을 등록합니다. */
@@ -123,6 +133,12 @@ public final class GameSettings {
         teamColors = loadTeamColors(c.getStringList("teams.colors"));
         teamChat = c.getBoolean("teams.chat", true);
         friendlyFire = c.getBoolean("teams.friendly-fire", false);
+
+        enabledModifiers = new LinkedHashSet<>(c.getStringList("rules.modifiers"));
+        attackSpeed = clamp(c.getDouble("rules.attack-speed", 4.0), 0.5, 1024);
+        furnaceSpeed = clamp(c.getDouble("rules.furnace-speed", 1.0), 0.5, 20);
+        randomEventSeconds = clamp(c.getInt("rules.random-event-seconds", 180), 30, 1800);
+        supply.load();
 
         if (kit.load(c.getConfigurationSection("kit"))) {
             c.set("kit", null);
@@ -330,6 +346,33 @@ public final class GameSettings {
         put("teams.friendly-fire", value);
     }
 
+    /** 특수 규칙 켜기/끄기 */
+    public void setModifierEnabled(String id, boolean enabled) {
+        Set<String> next = new LinkedHashSet<>(enabledModifiers);
+        if (enabled) {
+            next.add(id);
+        } else {
+            next.remove(id);
+        }
+        enabledModifiers = next;
+        put("rules.modifiers", new ArrayList<>(next));
+    }
+
+    public void setAttackSpeed(double value) {
+        attackSpeed = clamp(value, 0.5, 1024);
+        put("rules.attack-speed", attackSpeed);
+    }
+
+    public void setFurnaceSpeed(double value) {
+        furnaceSpeed = clamp(value, 0.5, 20);
+        put("rules.furnace-speed", furnaceSpeed);
+    }
+
+    public void setRandomEventSeconds(int value) {
+        randomEventSeconds = clamp(value, 30, 1800);
+        put("rules.random-event-seconds", randomEventSeconds);
+    }
+
     // ───────────────────────── 계산된 값 ─────────────────────────
 
     /** 로비 월드. 설정값이 없거나 잘못되면 서버 기본 월드를 씁니다. */
@@ -406,4 +449,10 @@ public final class GameSettings {
     public boolean teamChat() { return teamChat; }
     public boolean friendlyFire() { return friendlyFire; }
     public KitSettings kit() { return kit; }
+    public SupplySettings supply() { return supply; }
+    public Set<String> enabledModifiers() { return Set.copyOf(enabledModifiers); }
+    public boolean isModifierEnabled(String id) { return enabledModifiers.contains(id); }
+    public double attackSpeed() { return attackSpeed; }
+    public double furnaceSpeed() { return furnaceSpeed; }
+    public int randomEventSeconds() { return randomEventSeconds; }
 }

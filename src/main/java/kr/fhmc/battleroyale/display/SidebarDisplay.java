@@ -72,6 +72,9 @@ public final class SidebarDisplay {
             String time = TimeFormat.clock(phase.remaining());
             lines.add(mm("<gray>남은 시간: <white>" + time + (game.isPaused() ? " <red>(정지)" : "")));
             lines.add(Component.text(" "));
+            if (game.isTeamGame()) {
+                lines.add(mm("<gray>생존 팀: <white>" + game.aliveTeamCount() + "팀"));
+            }
             lines.add(mm("<gray>생존자: <white>" + game.aliveCount() + "명"));
             lines.add(mm("<gray>자기장: <white>" + borderText()));
         }

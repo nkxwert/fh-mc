@@ -19,6 +19,10 @@ public final class PlayerReset {
         player.setItemOnCursor(null);
         AttributeInstance maxHealth = player.getAttribute(Attribute.MAX_HEALTH);
         player.setHealth(maxHealth != null ? maxHealth.getValue() : 20.0);
+        AttributeInstance attackSpeed = player.getAttribute(Attribute.ATTACK_SPEED);
+        if (attackSpeed != null) {
+            attackSpeed.setBaseValue(attackSpeed.getDefaultValue());
+        }
         player.setFoodLevel(20);
         player.setSaturation(5f);
         player.setExhaustion(0f);

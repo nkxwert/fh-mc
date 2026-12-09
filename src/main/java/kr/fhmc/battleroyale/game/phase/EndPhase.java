@@ -5,6 +5,8 @@ import kr.fhmc.battleroyale.game.GameState;
 import kr.fhmc.battleroyale.game.Participant;
 import kr.fhmc.battleroyale.game.WinResult;
 import kr.fhmc.battleroyale.util.Messages;
+import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.format.NamedTextColor;
 import org.bukkit.Bukkit;
 import org.bukkit.Color;
 import org.bukkit.FireworkEffect;
@@ -58,14 +60,21 @@ public final class EndPhase extends GamePhase {
         String winnerNames = String.join(", ", names);
         int kills = result.winners().stream().map(game::participant)
                 .mapToInt(p -> p == null ? 0 : p.kills()).sum();
-        Messages.broadcast("<gold><bold>🏆 <name></bold></gold> 님이 승리했습니다! <dark_gray>(처치 <kills>)",
-                ph("name", winnerNames), ph("kills", kills));
+        boolean team = result.team() >= 0;
+        Component label = team ? game.teams().label(result.team()) : Component.text(winnerNames, NamedTextColor.GOLD);
+        if (team) {
+            Messages.broadcast("<gold><bold>🏆</bold></gold> <team> 승리! <white><names></white> <dark_gray>(팀 처치 <kills>)",
+                    ph("team", label), ph("names", winnerNames), ph("kills", kills));
+        } else {
+            Messages.broadcast("<gold><bold>🏆 <name></bold></gold> 님이 승리했습니다! <dark_gray>(처치 <kills>)",
+                    ph("name", winnerNames), ph("kills", kills));
+        }
         for (Player player : Bukkit.getOnlinePlayers()) {
             if (result.winners().contains(player.getUniqueId())) {
-                Messages.title(player, "<gold><bold>승리!</bold>", "<yellow>마지막 생존자입니다");
+                Messages.title(player, "<gold><bold>승리!</bold>", team ? "<yellow>우리 팀이 마지막까지 살아남았습니다" : "<yellow>마지막 생존자입니다");
                 player.playSound(player.getLocation(), Sound.UI_TOAST_CHALLENGE_COMPLETE, 1f, 1f);
             } else {
-                Messages.title(player, "<gold><name></gold>", "<gray>님이 승리했습니다", ph("name", winnerNames));
+                Messages.title(player, "<label>", team ? "<gray>승리!" : "<gray>님이 승리했습니다", ph("label", label));
             }
         }
     }

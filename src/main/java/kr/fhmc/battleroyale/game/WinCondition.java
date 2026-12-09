@@ -10,7 +10,7 @@ public interface WinCondition {
 
     /**
      * @param participants 이번 판 참가자 전체
-     * @param initialCount 시작 인원(1명으로 테스트하는 경우를 구분하기 위해 사용)
+     * @param initialCount 시작 인원(개인전) 또는 시작 팀 수(팀전). 혼자/한 팀으로 테스트하는 경우를 구분합니다.
      * @return 게임이 끝났으면 결과, 아니면 빈 값
      */
     Optional<WinResult> check(Collection<Participant> participants, int initialCount);

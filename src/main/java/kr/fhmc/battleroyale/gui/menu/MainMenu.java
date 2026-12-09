@@ -46,8 +46,10 @@ public final class MainMenu extends Menu {
                 () -> new TeamMenu(menus, viewer));
         category(14, Material.CHEST, "지급품 편집", "아이템 · 레벨 · 포션 효과", settings,
                 () -> new KitMenu(menus, viewer));
-        lockedButton(15, Material.ENCHANTED_BOOK, "특수 규칙", "4단계");
-        lockedButton(16, Material.BLAZE_ROD, "실시간 개입", "4단계");
+        category(15, Material.ENCHANTED_BOOK, "특수 규칙", "규칙 켜기/끄기 · 공격 속도 · 화로 속도", settings,
+                () -> new ModifierMenu(menus, viewer));
+        category(16, Material.BLAZE_ROD, "실시간 개입", "자기장 · 보급 · 부활 · 텔레포트 · 탈락 · 공지",
+                Permissions.canControl(viewer), () -> new InterventionMenu(menus, viewer));
         lockedButton(22, Material.WRITABLE_BOOK, "프리셋", "6단계");
         closeButton(26);
     }

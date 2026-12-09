@@ -2,6 +2,7 @@ package kr.fhmc.battleroyale.game;
 
 import kr.fhmc.battleroyale.BattleRoyalePlugin;
 import kr.fhmc.battleroyale.config.GameSettings;
+import kr.fhmc.battleroyale.config.TeamMode;
 import kr.fhmc.battleroyale.display.BossBarDisplay;
 import kr.fhmc.battleroyale.display.SidebarDisplay;
 import kr.fhmc.battleroyale.game.phase.EndPhase;
@@ -9,6 +10,8 @@ import kr.fhmc.battleroyale.game.phase.GamePhase;
 import kr.fhmc.battleroyale.game.phase.KillPhase;
 import kr.fhmc.battleroyale.game.phase.LobbyPhase;
 import kr.fhmc.battleroyale.game.phase.PrepPhase;
+import kr.fhmc.battleroyale.live.SupplyDrop;
+import kr.fhmc.battleroyale.modifier.ModifierManager;
 import kr.fhmc.battleroyale.util.Items;
 import kr.fhmc.battleroyale.util.Messages;
 import kr.fhmc.battleroyale.util.Permissions;
@@ -16,30 +19,37 @@ import kr.fhmc.battleroyale.util.PlayerReset;
 import kr.fhmc.battleroyale.world.GameWorldManager;
 import kr.fhmc.battleroyale.world.SpawnLocator;
 import net.kyori.adventure.audience.Audience;
+import net.kyori.adventure.text.Component;
 import org.bukkit.Bukkit;
 import org.bukkit.GameMode;
 import org.bukkit.HeightMap;
 import org.bukkit.Location;
 import org.bukkit.Sound;
 import org.bukkit.World;
+import org.bukkit.WorldBorder;
+import org.bukkit.attribute.Attribute;
+import org.bukkit.attribute.AttributeInstance;
 import org.bukkit.entity.Player;
 import org.bukkit.event.entity.PlayerDeathEvent;
 import org.bukkit.event.player.PlayerRespawnEvent;
+import org.bukkit.inventory.ItemStack;
 import org.bukkit.scheduler.BukkitTask;
 
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
-import java.util.LinkedHashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 
 import static kr.fhmc.battleroyale.util.Messages.ph;
 
 /**
- * 게임 흐름의 중심. 상태 전이, 1초 타이머, 참가자 관리, 승리 판정을 맡습니다.
- * 관리자 명령어(이후 GUI)와 이벤트 리스너는 모두 이 클래스를 통해 게임을 조작합니다.
+ * 게임 흐름의 중심. 상태 전이, 1초 타이머, 참가자·팀 관리, 승리 판정, 실시간 개입을 맡습니다.
+ * 관리자 명령어·GUI와 이벤트 리스너는 모두 이 클래스를 통해 게임을 조작합니다.
  */
 public final class GameManager {
 
@@ -49,15 +59,20 @@ public final class GameManager {
     private final SpawnLocator spawnLocator;
     private final SidebarDisplay sidebar;
     private final BossBarDisplay bossBar;
-    private final WinCondition winCondition = new SoloWinCondition();
+    private final TeamManager teams;
+    private final ModifierManager modifiers;
+    private final SupplyDrop supply;
 
-    private final Map<UUID, Participant> participants = new LinkedHashMap<>();
+    /** 비동기 채팅 이벤트에서도 읽으므로 동시성 안전한 맵 */
+    private final Map<UUID, Participant> participants = new ConcurrentHashMap<>();
     private final Map<UUID, Location> deathLocations = new HashMap<>();
+    /** 시작 인원(개인전) 또는 시작 팀 수(팀전) */
     private int initialCount;
     /** 이번 판에 고정된 설정(게임 시작 시 복사) */
-    private RoundConfig round;
+    private volatile RoundConfig round;
+    private WinCondition winCondition = new SoloWinCondition();
 
-    private GamePhase phase;
+    private volatile GamePhase phase;
     private boolean paused;
     /** 맵 생성·스폰 탐색 중인지(아직 LOBBY 상태) */
     private boolean loading;
@@ -72,6 +87,16 @@ public final class GameManager {
         this.spawnLocator = new SpawnLocator(plugin.getLogger());
         this.sidebar = new SidebarDisplay(this);
         this.bossBar = new BossBarDisplay(this);
+        this.teams = new TeamManager(settings, sidebar.scoreboard());
+        this.modifiers = new ModifierManager(plugin, this);
+        this.supply = new SupplyDrop(plugin, this);
+        // 로비에서 팀 설정이 바뀌면 이름 색 미리보기를 갱신
+        settings.addChangeListener(() -> {
+            if (state() == GameState.LOBBY && !teams.isTeamGame()) {
+                teams.pruneManual();
+                teams.applyScoreboard();
+            }
+        });
     }
 
     // ───────────────────────── 생명주기 ─────────────────────────
@@ -80,6 +105,7 @@ public final class GameManager {
         for (Player player : Bukkit.getOnlinePlayers()) {
             attachDisplays(player);
         }
+        teams.applyScoreboard();
         transition(new LobbyPhase(this));
         ticker = Bukkit.getScheduler().runTaskTimer(plugin, this::tick, 20L, 20L);
     }
@@ -89,6 +115,7 @@ public final class GameManager {
             ticker.cancel();
         }
         loadingToken++;
+        modifiers.deactivate();
         if (state() != GameState.LOBBY || worlds.current() != null) {
             for (Player player : Bukkit.getOnlinePlayers()) {
                 sendToLobby(player);
@@ -102,6 +129,9 @@ public final class GameManager {
     private void tick() {
         if (phase != null && !paused) {
             phase.tick();
+            if (state().isRunning()) {
+                modifiers.onSecond();
+            }
         }
         sidebar.update();
         bossBar.update();
@@ -121,7 +151,7 @@ public final class GameManager {
 
     // ───────────────────────── 관리자 제어 ─────────────────────────
 
-    /** 게임 시작: 맵 생성 → 스폰 탐색 → 광물 시간 */
+    /** 게임 시작: (팀 배정) → 맵 생성 → 스폰 탐색 → 광물 시간 */
     public void start(Audience by) {
         if (state() != GameState.LOBBY) {
             Messages.send(by, "<red>이미 게임이 진행 중입니다.");
@@ -137,9 +167,21 @@ public final class GameManager {
                     ph("min", settings.minPlayers()), ph("now", players.size()));
             return;
         }
+        RoundConfig config = RoundConfig.of(settings);
+        List<List<UUID>> layout = null;
+        if (config.isTeamGame()) {
+            try {
+                layout = teams.plan(players.stream().map(Player::getUniqueId).toList());
+            } catch (IllegalArgumentException e) {
+                Messages.send(by, "<red>" + e.getMessage() + " <gray>팀 수나 팀 인원을 늘려 주세요.");
+                return;
+            }
+        }
+        round = config;
         loading = true;
-        round = RoundConfig.of(settings);
         int token = ++loadingToken;
+        int spawnCount = layout == null ? players.size() : (int) layout.stream().filter(t -> !t.isEmpty()).count();
+        List<List<UUID>> finalLayout = layout;
         Messages.broadcast("<yellow>게임 맵을 생성하는 중입니다... 잠시 서버가 멈출 수 있습니다.");
 
         // 공지가 먼저 전송되도록 한 틱 뒤에 월드를 만듭니다.
@@ -152,12 +194,13 @@ public final class GameManager {
                 world = worlds.create(settings);
             } catch (RuntimeException e) {
                 loading = false;
+                round = null;
                 plugin.getLogger().severe("게임 월드 생성 실패: " + e);
                 Messages.broadcast("<red>게임 맵 생성에 실패했습니다. 콘솔을 확인해 주세요.");
                 return;
             }
             Messages.broadcast("<yellow>안전한 시작 지점을 찾는 중입니다...");
-            spawnLocator.find(world, players.size(), settings.mapSize(), settings.spawnMinDistance(), settings.spawnMaxAttempts())
+            spawnLocator.find(world, spawnCount, settings.mapSize(), settings.spawnMinDistance(), settings.spawnMaxAttempts())
                     .whenComplete((spawns, error) -> {
                         if (token != loadingToken) {
                             return; // 그 사이 강제 종료됨
@@ -166,29 +209,61 @@ public final class GameManager {
                         if (error != null) {
                             plugin.getLogger().warning(error.getMessage());
                             Messages.broadcast("<red>시작 지점을 찾지 못해 게임을 취소했습니다. 다시 시작해 주세요.");
+                            round = null;
                             worlds.deleteCurrent();
                             return;
                         }
-                        beginPrep(world, spawns, players);
+                        beginPrep(world, spawns, players, finalLayout);
                     });
         });
     }
 
-    private void beginPrep(World world, List<Location> spawns, List<Player> players) {
+    private void beginPrep(World world, List<Location> spawns, List<Player> players, List<List<UUID>> layout) {
         participants.clear();
         deathLocations.clear();
-        for (Player player : players) {
-            if (player.isOnline()) {
-                participants.put(player.getUniqueId(), new Participant(player.getUniqueId(), player.getName()));
+        Map<UUID, Location> spawnOf = new HashMap<>();
+        List<Location> shuffled = new ArrayList<>(spawns);
+        java.util.Collections.shuffle(shuffled);
+
+        if (layout == null) {
+            int index = 0;
+            for (Player player : players) {
+                if (player.isOnline()) {
+                    participants.put(player.getUniqueId(), new Participant(player.getUniqueId(), player.getName()));
+                    spawnOf.put(player.getUniqueId(), shuffled.get(index++ % shuffled.size()));
+                }
             }
+            initialCount = participants.size();
+            winCondition = new SoloWinCondition();
+        } else {
+            int spawnIndex = 0;
+            Set<Integer> startedTeams = new HashSet<>();
+            for (int team = 0; team < layout.size(); team++) {
+                if (layout.get(team).isEmpty()) {
+                    continue;
+                }
+                Location teamSpawn = shuffled.get(spawnIndex++ % shuffled.size());
+                for (UUID id : layout.get(team)) {
+                    Player player = Bukkit.getPlayer(id);
+                    if (player != null && player.isOnline()) {
+                        participants.put(id, new Participant(id, player.getName(), team));
+                        spawnOf.put(id, teamSpawn);
+                        startedTeams.add(team);
+                    }
+                }
+            }
+            initialCount = startedTeams.size();
+            winCondition = new TeamWinCondition();
         }
-        initialCount = participants.size();
-        if (initialCount == 0) {
+        if (participants.isEmpty()) {
             Messages.broadcast("<red>참가자가 모두 나가서 게임을 취소했습니다.");
+            round = null;
             worlds.deleteCurrent();
             return;
         }
-        transition(new PrepPhase(this, world, spawns));
+        teams.beginRound(layout, round.friendlyFire());
+        modifiers.activate(round.modifiers(), world);
+        transition(new PrepPhase(this, world, spawnOf));
     }
 
     public void pause(Audience by) {
@@ -237,6 +312,7 @@ public final class GameManager {
         if (loading) {
             loadingToken++;
             loading = false;
+            round = null;
             worlds.deleteCurrent();
             Messages.broadcast("<red>관리자가 게임 준비를 취소했습니다.");
             return;
@@ -259,6 +335,8 @@ public final class GameManager {
 
     /** 모두 로비로 보내고 게임 월드를 지웁니다. */
     public void returnToLobby() {
+        modifiers.deactivate();
+        teams.endRound();
         transition(new LobbyPhase(this));
         worlds.deleteCurrent();
         participants.clear();
@@ -267,7 +345,113 @@ public final class GameManager {
         round = null;
     }
 
+    // ───────────────────────── 실시간 개입 ─────────────────────────
+
+    /** 자기장을 지금 바로 target 크기까지 seconds초 동안 줄입니다(0초면 즉시). */
+    public boolean forceShrink(Audience by, double target, int seconds) {
+        World world = worlds.current();
+        if (!state().isRunning() || world == null) {
+            Messages.send(by, "<red>게임 중에만 쓸 수 있습니다.");
+            return false;
+        }
+        WorldBorder border = world.getWorldBorder();
+        if (target >= border.getSize()) {
+            Messages.send(by, "<red>목표 크기가 현재 크기(<size>)보다 작아야 합니다.", ph("size", (int) border.getSize()));
+            return false;
+        }
+        if (seconds <= 0) {
+            border.setSize(target);
+        } else {
+            border.changeSize(target, seconds * 20L);
+        }
+        Messages.broadcast("<red><bold>자기장 긴급 축소!</bold></red> <white><size></white>까지 <white><time></white> 줄어듭니다.",
+                ph("size", (int) target), ph("time", seconds <= 0 ? "즉시" : seconds + "초 동안"));
+        for (Player player : world.getPlayers()) {
+            player.playSound(player.getLocation(), Sound.BLOCK_BEACON_DEACTIVATE, 1f, 0.5f);
+        }
+        return true;
+    }
+
+    /** 탈락한 참가자를 자기장 안 무작위 안전 지점에 지급품과 함께 부활시킵니다. */
+    public void revive(Audience by, UUID id) {
+        Participant part = participants.get(id);
+        Player player = Bukkit.getPlayer(id);
+        World world = worlds.current();
+        if (!state().isRunning() || world == null) {
+            Messages.send(by, "<red>게임 중에만 부활시킬 수 있습니다.");
+            return;
+        }
+        if (part == null || part.alive()) {
+            Messages.send(by, "<red>탈락한 참가자만 부활시킬 수 있습니다.");
+            return;
+        }
+        if (player == null) {
+            Messages.send(by, "<red>접속 중인 플레이어만 부활시킬 수 있습니다.");
+            return;
+        }
+        int size = (int) Math.max(60, world.getWorldBorder().getSize());
+        spawnLocator.find(world, 1, size, 0, 40).whenComplete((spots, error) -> {
+            if (!state().isRunning() || part.alive() || !player.isOnline()) {
+                return;
+            }
+            Location spot = error == null ? spots.getFirst()
+                    : world.getHighestBlockAt(0, 0, HeightMap.MOTION_BLOCKING_NO_LEAVES).getLocation().add(0.5, 1, 0.5);
+            part.revive();
+            prepare(player);
+            player.teleportAsync(spot).thenRun(() -> equip(player));
+            Messages.title(player, "<green><bold>부활!</bold>", "<gray>관리자가 부활시켰습니다");
+            Messages.broadcast("<green>✚</green> <name>님이 부활했습니다. <dark_gray>(생존 <alive>명)",
+                    ph("name", coloredName(part)), ph("alive", aliveCount()));
+        });
+    }
+
+    /** 관리자 탈락 처리: 아이템을 그 자리에 떨어뜨리고 관전으로 바꿉니다. */
+    public void adminEliminate(Audience by, UUID id) {
+        Participant part = participants.get(id);
+        if (!state().isRunning() || part == null || !part.alive()) {
+            Messages.send(by, "<red>생존 중인 참가자만 탈락시킬 수 있습니다.");
+            return;
+        }
+        Player player = Bukkit.getPlayer(id);
+        if (player != null && worlds.isGameWorld(player.getWorld())) {
+            for (ItemStack item : player.getInventory().getContents()) {
+                if (item != null && !item.isEmpty()) {
+                    player.getWorld().dropItemNaturally(player.getLocation(), item);
+                }
+            }
+            player.getInventory().clear();
+        }
+        eliminate(part, null, "관리자 처리");
+        if (player != null && state() != GameState.LOBBY) {
+            makeSpectator(player);
+        }
+    }
+
+    /** 전체 공지(채팅 + 화면 제목) */
+    public void announce(String text) {
+        Messages.broadcast("<gold><bold>[공지]</bold></gold> <white><text>", ph("text", text));
+        for (Player player : Bukkit.getOnlinePlayers()) {
+            Messages.title(player, "<gold><bold>공지</bold>", "<white><text>", ph("text", text));
+            player.playSound(player.getLocation(), Sound.BLOCK_NOTE_BLOCK_BELL, 1f, 1f);
+        }
+    }
+
     // ───────────────────────── 참가자 ─────────────────────────
+
+    /** 시작/부활 전 상태 초기화(서바이벌, 공격 속도) */
+    public void prepare(Player player) {
+        PlayerReset.reset(player, GameMode.SURVIVAL);
+        AttributeInstance attackSpeed = player.getAttribute(Attribute.ATTACK_SPEED);
+        if (attackSpeed != null) {
+            attackSpeed.setBaseValue(round().attackSpeed());
+        }
+    }
+
+    /** 지급품과 특수 규칙 개인 효과 적용(텔레포트 후) */
+    public void equip(Player player) {
+        settings.kit().apply(player, round().prepSeconds());
+        modifiers.applyTo(player);
+    }
 
     /** 참가자를 탈락시킵니다. killer가 참가자면 처치 수가 올라갑니다. */
     public void eliminate(Participant victim, Player killer, String reason) {
@@ -278,11 +462,15 @@ public final class GameManager {
         Participant killerPart = killer != null ? participants.get(killer.getUniqueId()) : null;
         if (killerPart != null && killerPart != victim) {
             killerPart.addKill();
-            Messages.broadcast("<red>☠</red> <white><victim></white>님이 <white><killer></white>님에게 처치되었습니다. <dark_gray>(생존 <alive>명)",
-                    ph("victim", victim.name()), ph("killer", killer.getName()), ph("alive", aliveCount()));
+            Messages.broadcast("<red>☠</red> <victim>님이 <killer>님에게 처치되었습니다. <dark_gray>(생존 <alive>명)",
+                    ph("victim", coloredName(victim)), ph("killer", coloredName(killerPart)), ph("alive", aliveCount()));
         } else {
-            Messages.broadcast("<red>☠</red> <white><victim></white>님이 탈락했습니다: <gray><reason></gray> <dark_gray>(생존 <alive>명)",
-                    ph("victim", victim.name()), ph("reason", reason), ph("alive", aliveCount()));
+            Messages.broadcast("<red>☠</red> <victim>님이 탈락했습니다: <gray><reason></gray> <dark_gray>(생존 <alive>명)",
+                    ph("victim", coloredName(victim)), ph("reason", reason), ph("alive", aliveCount()));
+        }
+        if (round().isTeamGame() && victim.team() >= 0 && aliveInTeam(victim.team()) == 0) {
+            Messages.broadcast("<dark_red><bold>✖</bold></dark_red> <team>이 전멸했습니다. <dark_gray>(남은 팀 <teams>)",
+                    ph("team", teams.label(victim.team())), ph("teams", aliveTeamCount()));
         }
         for (Player player : Bukkit.getOnlinePlayers()) {
             player.playSound(player.getLocation(), Sound.ENTITY_LIGHTNING_BOLT_THUNDER, 0.5f, 1.2f);
@@ -304,7 +492,7 @@ public final class GameManager {
     /** 킬타임 매초: 오프라인 참가자의 재접속 대기 시간을 셉니다. */
     public void tickOfflineParticipants() {
         for (Participant p : new ArrayList<>(participants.values())) {
-            if (p.alive() && !p.online() && p.tickOffline() > round.reconnectSeconds()) {
+            if (p.alive() && !p.online() && p.tickOffline() > round().reconnectSeconds()) {
                 eliminate(p, null, "접속 종료");
                 if (!state().isRunning()) {
                     return;
@@ -326,7 +514,7 @@ public final class GameManager {
             if (worlds.isGameWorld(player.getWorld())) {
                 part.markOnline();
                 player.setGameMode(GameMode.SURVIVAL);
-                Messages.broadcast("<white><name></white>님이 재접속했습니다.", ph("name", player.getName()));
+                Messages.broadcast("<name>님이 재접속했습니다.", ph("name", coloredName(part)));
                 return;
             }
             eliminate(part, null, "게임 월드 이탈");
@@ -341,12 +529,12 @@ public final class GameManager {
             return;
         }
         part.markOffline();
-        if (state() == GameState.KILL && round.reconnectSeconds() <= 0) {
+        if (state() == GameState.KILL && round().reconnectSeconds() <= 0) {
             eliminate(part, null, "접속 종료");
             return;
         }
-        Messages.broadcast("<white><name></white>님의 접속이 끊겼습니다. <dark_gray>(킬타임 중 <sec>초 안에 돌아오지 않으면 탈락)",
-                ph("name", player.getName()), ph("sec", round.reconnectSeconds()));
+        Messages.broadcast("<name>님의 접속이 끊겼습니다. <dark_gray>(킬타임 중 <sec>초 안에 돌아오지 않으면 탈락)",
+                ph("name", coloredName(part)), ph("sec", round().reconnectSeconds()));
     }
 
     public void handleDeath(PlayerDeathEvent event) {
@@ -424,7 +612,8 @@ public final class GameManager {
     // ───────────────────────── 조회 ─────────────────────────
 
     public GameState state() {
-        return phase == null ? GameState.LOBBY : phase.state();
+        GamePhase current = phase;
+        return current == null ? GameState.LOBBY : current.state();
     }
 
     public GamePhase phase() {
@@ -445,11 +634,24 @@ public final class GameManager {
 
     /** 이번 판 설정. 대기 중에는 현재 설정을 그대로 돌려줍니다. */
     public RoundConfig round() {
-        return round != null ? round : RoundConfig.of(settings);
+        RoundConfig current = round;
+        return current != null ? current : RoundConfig.of(settings);
     }
 
     public GameWorldManager worlds() {
         return worlds;
+    }
+
+    public TeamManager teams() {
+        return teams;
+    }
+
+    public ModifierManager modifiers() {
+        return modifiers;
+    }
+
+    public SupplyDrop supply() {
+        return supply;
     }
 
     public Collection<Participant> participants() {
@@ -462,5 +664,23 @@ public final class GameManager {
 
     public int aliveCount() {
         return (int) participants.values().stream().filter(Participant::alive).count();
+    }
+
+    public int aliveInTeam(int team) {
+        return (int) participants.values().stream().filter(p -> p.alive() && p.team() == team).count();
+    }
+
+    public int aliveTeamCount() {
+        return (int) participants.values().stream().filter(Participant::alive).map(Participant::team).distinct().count();
+    }
+
+    /** 팀 색을 입힌 참가자 이름 */
+    public Component coloredName(Participant participant) {
+        return teams.coloredName(participant.id(), participant.name());
+    }
+
+    /** 현재 판이 팀전인지 */
+    public boolean isTeamGame() {
+        return state() != GameState.LOBBY && round().teamMode() == TeamMode.TEAM;
     }
 }

@@ -5,7 +5,9 @@ import kr.fhmc.battleroyale.config.GameSettings;
 import kr.fhmc.battleroyale.game.GameManager;
 import kr.fhmc.battleroyale.gui.MenuListener;
 import kr.fhmc.battleroyale.gui.MenuManager;
+import kr.fhmc.battleroyale.listener.ChatListener;
 import kr.fhmc.battleroyale.listener.CombatListener;
+import kr.fhmc.battleroyale.listener.RulesListener;
 import kr.fhmc.battleroyale.listener.LobbyProtectionListener;
 import kr.fhmc.battleroyale.listener.PlayerConnectionListener;
 import kr.fhmc.battleroyale.util.Items;
@@ -35,6 +37,8 @@ public final class BattleRoyalePlugin extends JavaPlugin {
         PluginManager pm = getServer().getPluginManager();
         pm.registerEvents(new PlayerConnectionListener(game), this);
         pm.registerEvents(new CombatListener(game), this);
+        pm.registerEvents(new ChatListener(game), this);
+        pm.registerEvents(new RulesListener(game), this);
         pm.registerEvents(new LobbyProtectionListener(settings, menus), this);
         pm.registerEvents(new MenuListener(), this);
         pm.registerEvents(menus.chatInput(), this);

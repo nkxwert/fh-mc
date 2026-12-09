@@ -14,7 +14,7 @@ import org.bukkit.entity.Player;
 import java.util.ArrayList;
 import java.util.List;
 
-/** 4. 팀 설정 (실제 팀전 동작은 3단계에서 연결) */
+/** 4. 팀 설정 */
 public final class TeamMenu extends Menu {
 
     static final NumberSpec COUNT = NumberSpec.integer(2, GameSettings.MAX_TEAMS, 1, 4);
@@ -40,7 +40,7 @@ public final class TeamMenu extends Menu {
         set(4, ItemBuilder.of(Material.WHITE_BANNER).name("<gold>팀 설정")
                 .lore("현재: <white>" + s.teamMode().displayName()
                                 + (s.teamMode() == TeamMode.TEAM ? " · " + s.teamCount() + "팀 × " + s.teamSize() + "명" : ""),
-                        "", "<yellow>팀전 동작은 3단계에서 적용됩니다.", "<yellow>지금은 설정만 저장됩니다.").build());
+                        "", "<gray>팀원은 같은 위치에서 시작하고,", "<gray>마지막까지 남은 팀이 승리합니다.").build());
 
         cycleButton(10, Material.SHIELD, "게임 방식", List.of(), TeamMode.values(), s::teamMode, s::setTeamMode, TeamMode::displayName);
         numberButton(11, Material.WHITE_BANNER, "팀 수", List.of("팀전에서 만들 팀의 수"),
@@ -65,6 +65,12 @@ public final class TeamMenu extends Menu {
             menus.open(new TeamColorMenu(menus, viewer));
         });
 
+        set(22, ItemBuilder.of(Material.PLAYER_HEAD).name("<gold>팀 배정")
+                .lore("접속 중인 플레이어를 원하는 팀에 넣습니다.", "배정하지 않은 인원은 시작할 때 자동으로 채웁니다.", "",
+                        "<white>클릭</white>: 열기").build(), click -> {
+            playClick();
+            menus.open(new TeamAssignMenu(menus, viewer));
+        });
         backButton(27, () -> new MainMenu(menus, viewer));
     }
 }

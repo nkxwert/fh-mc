@@ -51,6 +51,7 @@ public final class KillPhase extends GamePhase {
         Messages.broadcast("<red><bold>킬타임 시작!</bold></red> 마지막 1인이 될 때까지 싸우세요. <dark_gray>(제한 시간 <time>)",
                 ph("time", TimeFormat.korean(totalSeconds())));
         border.start();
+        game.modifiers().onKillStart(world);
     }
 
     @Override

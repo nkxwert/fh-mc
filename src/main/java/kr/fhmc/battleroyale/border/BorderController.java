@@ -29,7 +29,9 @@ public final class BorderController {
     public void start() {
         elapsed = 0;
         lastKey = null;
-        world.getWorldBorder().setSize(schedule.startSize());
+        // 관리자가 미리 줄여 둔 경우 다시 커지지 않게 합니다.
+        WorldBorder border = world.getWorldBorder();
+        border.setSize(Math.min(schedule.startSize(), border.getSize()));
         apply(schedule.stepAt(0));
     }
 
@@ -54,19 +56,22 @@ public final class BorderController {
         int number = step.phaseIndex() + 1;
         switch (step.kind()) {
             case WAITING -> {
-                border.setSize(step.fromSize());
+                border.setSize(Math.min(step.fromSize(), border.getSize()));
                 Messages.broadcast("<gold><n>단계 자기장</gold>이 <white><time></white> 후 <white><size></white>까지 줄어듭니다.",
                         ph("n", number), ph("time", TimeFormat.korean(step.secondsLeft())),
                         ph("size", (int) nextTarget(step)));
             }
             case SHRINKING -> {
+                if (step.toSize() >= border.getSize()) {
+                    return; // 관리자가 이미 더 작게 줄여 두었으면 이 축소는 건너뜁니다.
+                }
                 border.changeSize(step.toSize(), step.secondsLeft() * 20L);
                 Messages.broadcast("<red><bold>자기장 축소!</bold></red> <white><size></white>까지 <white><time></white> 동안 줄어듭니다.",
                         ph("size", (int) step.toSize()), ph("time", TimeFormat.korean(step.secondsLeft())));
                 world.getPlayers().forEach(p -> p.playSound(p.getLocation(), Sound.BLOCK_BEACON_DEACTIVATE, 1f, 0.6f));
             }
             case FINISHED -> {
-                border.setSize(step.toSize());
+                border.setSize(Math.min(step.toSize(), border.getSize()));
                 Messages.broadcast("<gray>자기장이 최종 크기 <white><size></white>에 도달했습니다.",
                         ph("size", (int) step.toSize()));
             }
@@ -85,7 +90,8 @@ public final class BorderController {
 
     /** 재개: 축소 중이었다면 남은 시간 동안 목표 크기까지 다시 줄입니다. */
     public void resume() {
-        if (current != null && current.kind() == BorderSchedule.Kind.SHRINKING) {
+        if (current != null && current.kind() == BorderSchedule.Kind.SHRINKING
+                && current.toSize() < world.getWorldBorder().getSize()) {
             world.getWorldBorder().changeSize(current.toSize(), current.secondsLeft() * 20L);
         }
     }

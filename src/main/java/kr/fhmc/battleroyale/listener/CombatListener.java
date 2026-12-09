@@ -36,6 +36,12 @@ public final class CombatListener implements Listener {
         }
         if (game.state() != GameState.KILL) {
             event.setCancelled(true);
+            return;
+        }
+        // 팀전 아군 공격 차단
+        if (game.isTeamGame() && !game.round().friendlyFire()
+                && game.teams().sameTeam(attacker.getUniqueId(), victim.getUniqueId())) {
+            event.setCancelled(true);
         }
     }
 

@@ -77,4 +77,17 @@ teams:
   # 아군 공격 허용 여부
   friendly-fire: false
 
-# 기본 지급품은 kit.yml에 따로 저장됩니다(관리자 GUI → 지급품 편집).
+rules:
+  # 켜 둔 특수 규칙 목록(여러 개 동시 적용 가능)
+  #   auto_smelt(자동 제련), double_ores(광물 2배), no_regen(자연 회복 없음),
+  #   golden_head(처치 시 골든 헤드), no_fall(낙하 데미지 없음), speed(신속 모드),
+  #   random_events(랜덤 이벤트)
+  modifiers: []
+  # 기본 공격 속도(공속). 4 = 바닐라, 1024 = 쿨타임 없음(1.8 방식)
+  attack-speed: 4.0
+  # 화로·용광로·훈연기 제련 속도 배율. 2 = 두 배 빠르게
+  furnace-speed: 1.0
+  # 랜덤 이벤트 평균 간격(실제로는 ±25% 범위에서 무작위)
+  random-event-seconds: 180
+
+# 기본 지급품은 kit.yml, 보급 상자 내용은 supply.yml에 따로 저장됩니다(관리자 GUI에서 편집).

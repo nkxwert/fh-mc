@@ -1,36 +1,32 @@
 package kr.fhmc.battleroyale.game.phase;
 
-import kr.fhmc.battleroyale.config.GameSettings;
 import kr.fhmc.battleroyale.game.GameManager;
 import kr.fhmc.battleroyale.game.GameState;
 import kr.fhmc.battleroyale.game.Participant;
 import kr.fhmc.battleroyale.util.Messages;
-import kr.fhmc.battleroyale.util.PlayerReset;
 import kr.fhmc.battleroyale.util.TimeFormat;
 import org.bukkit.Bukkit;
-import org.bukkit.GameMode;
 import org.bukkit.GameRules;
 import org.bukkit.Location;
 import org.bukkit.Sound;
 import org.bukkit.World;
 import org.bukkit.entity.Player;
 
-import java.util.ArrayList;
-import java.util.Collections;
-import java.util.List;
+import java.util.Map;
+import java.util.UUID;
 
 import static kr.fhmc.battleroyale.util.Messages.ph;
 
-/** 광물 시간: 랜덤 TP 후 서바이벌로 자원을 모읍니다. PvP는 금지됩니다. */
+/** 광물 시간: 랜덤 TP 후 서바이벌로 자원을 모읍니다. PvP는 금지됩니다. 팀전이면 팀원끼리 같은 곳에서 시작합니다. */
 public final class PrepPhase extends GamePhase {
 
     private final World world;
-    private final List<Location> spawns;
+    private final Map<UUID, Location> spawns;
 
-    public PrepPhase(GameManager game, World world, List<Location> spawns) {
+    public PrepPhase(GameManager game, World world, Map<UUID, Location> spawns) {
         super(game, game.round().prepSeconds());
         this.world = world;
-        this.spawns = new ArrayList<>(spawns);
+        this.spawns = Map.copyOf(spawns);
     }
 
     @Override
@@ -40,24 +36,26 @@ public final class PrepPhase extends GamePhase {
 
     @Override
     public void enter() {
-        GameSettings settings = game.settings();
+        int prepSeconds = game.round().prepSeconds();
         world.setGameRule(GameRules.PVP, false);
-        Collections.shuffle(spawns);
 
-        int index = 0;
         for (Participant participant : game.participants()) {
             Player player = Bukkit.getPlayer(participant.id());
-            if (player == null) {
+            Location spawn = spawns.get(participant.id());
+            if (player == null || spawn == null) {
                 continue;
             }
-            Location spawn = spawns.get(index++ % spawns.size());
-            PlayerReset.reset(player, GameMode.SURVIVAL);
+            game.prepare(player);
             player.teleportAsync(spawn).thenRun(() -> {
-                settings.kit().apply(player, game.round().prepSeconds());
+                game.equip(player);
                 player.playSound(player.getLocation(), Sound.ENTITY_PLAYER_LEVELUP, 1f, 1f);
             });
-            Messages.title(player, "<green><bold>광물 시간</bold>",
-                    "<gray><time> 동안 PvP가 금지됩니다", ph("time", TimeFormat.korean(game.round().prepSeconds())));
+            String sub = participant.team() >= 0
+                    ? "<gray><time> 동안 PvP 금지 · 당신은 <team>입니다"
+                    : "<gray><time> 동안 PvP가 금지됩니다";
+            Messages.title(player, "<green><bold>광물 시간</bold>", sub,
+                    ph("time", TimeFormat.korean(prepSeconds)),
+                    ph("team", participant.team() >= 0 ? game.teams().label(participant.team()) : net.kyori.adventure.text.Component.empty()));
         }
         // 참가자가 아닌 접속자(로딩 중 접속 등)는 관전
         for (Player player : Bukkit.getOnlinePlayers()) {
@@ -65,8 +63,9 @@ public final class PrepPhase extends GamePhase {
                 game.makeSpectator(player);
             }
         }
-        Messages.broadcast("<green>게임 시작!</green> 광물 시간 <white><time></white> 동안 자원을 모으세요. <dark_gray>(참가자 <count>명)",
-                ph("time", TimeFormat.korean(game.round().prepSeconds())), ph("count", game.participants().size()));
+        String mode = game.isTeamGame() ? "팀전, " : "";
+        Messages.broadcast("<green>게임 시작!</green> 광물 시간 <white><time></white> 동안 자원을 모으세요. <dark_gray>(<mode>참가자 <count>명)",
+                ph("time", TimeFormat.korean(prepSeconds)), ph("mode", mode), ph("count", game.participants().size()));
     }
 
     @Override
