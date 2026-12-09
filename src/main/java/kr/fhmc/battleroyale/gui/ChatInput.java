@@ -25,6 +25,9 @@ public final class ChatInput implements Listener {
 
     private static final int TIMEOUT_SECONDS = 60;
 
+    /** 처리기가 이 값을 돌려주면 성공으로 보고, 원래 메뉴를 다시 열지 않습니다(처리기가 다른 창을 연 경우). */
+    public static final String HANDLED = new String("handled");
+
     private record Pending(Function<String, String> handler, Menu reopen, BukkitTask timeout) {
     }
 
@@ -80,6 +83,10 @@ public final class ChatInput implements Listener {
                 return;
             }
             String error = request.handler().apply(text);
+            if (error == HANDLED) {
+                cancel(player.getUniqueId()); // 처리한 쪽에서 다음 창을 직접 엽니다.
+                return;
+            }
             if (error != null) {
                 Messages.send(player, "<red>" + error + " <gray>다시 입력하거나 <white>취소</white>를 입력하세요.");
                 return;

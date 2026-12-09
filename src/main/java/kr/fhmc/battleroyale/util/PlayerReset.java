@@ -9,6 +9,9 @@ import org.bukkit.potion.PotionEffect;
 /** 플레이어 상태(인벤토리, 체력, 경험치 등)를 초기화합니다. */
 public final class PlayerReset {
 
+    /** 플레이어 기본 공격 속도(바닐라) */
+    public static final double VANILLA_ATTACK_SPEED = 4.0;
+
     private PlayerReset() {
     }
 
@@ -21,7 +24,7 @@ public final class PlayerReset {
         player.setHealth(maxHealth != null ? maxHealth.getValue() : 20.0);
         AttributeInstance attackSpeed = player.getAttribute(Attribute.ATTACK_SPEED);
         if (attackSpeed != null) {
-            attackSpeed.setBaseValue(attackSpeed.getDefaultValue());
+            attackSpeed.setBaseValue(VANILLA_ATTACK_SPEED);
         }
         player.setFoodLevel(20);
         player.setSaturation(5f);

@@ -5,6 +5,7 @@ import kr.fhmc.battleroyale.game.GameManager;
 import kr.fhmc.battleroyale.gui.menu.MainMenu;
 import kr.fhmc.battleroyale.util.Messages;
 import kr.fhmc.battleroyale.util.Permissions;
+import kr.fhmc.battleroyale.preset.PresetManager;
 import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.InventoryHolder;
@@ -46,6 +47,16 @@ public final class MenuManager {
 
     public GameSettings settings() {
         return settings;
+    }
+
+    private PresetManager presets;
+
+    public PresetManager presets() {
+        return presets;
+    }
+
+    public void setPresets(PresetManager presets) {
+        this.presets = presets;
     }
 
     /** 다음 틱에 메뉴를 엽니다(클릭 이벤트 도중 창을 바꾸면 문제가 생기므로). */
@@ -136,6 +147,15 @@ public final class MenuManager {
         if (player.getUniqueId().equals(kitEditor)) {
             kitEditor = null;
         }
+    }
+
+    /** 지급품·보급 상자 편집 창이 열려 있는지 */
+    public boolean isItemEditorBusy() {
+        if (kitEditor == null) {
+            return false;
+        }
+        Player editor = Bukkit.getPlayer(kitEditor);
+        return editor != null && editor.isOnline();
     }
 
     public String kitEditorName() {

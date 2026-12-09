@@ -70,6 +70,7 @@ public final class EndPhase extends GamePhase {
             Messages.broadcast("<gold><bold>🏆 <name></bold></gold> 님이 승리했습니다! <dark_gray>(처치 <kills>)",
                     ph("name", winnerNames), ph("kills", kills));
         }
+        gatherSpectators();
         for (Player player : Bukkit.getOnlinePlayers()) {
             if (result.winners().contains(player.getUniqueId())) {
                 Messages.title(player, "<gold><bold>승리!</bold>", team ? "<yellow>우리 팀이 마지막까지 살아남았습니다" : "<yellow>마지막 생존자입니다");
@@ -104,8 +105,37 @@ public final class EndPhase extends GamePhase {
         }
     }
 
+    /** 관전자를 승리자 근처로 모아 승리 장면을 함께 보게 합니다. */
+    private void gatherSpectators() {
+        Player winner = null;
+        for (UUID id : result.winners()) {
+            Player p = Bukkit.getPlayer(id);
+            if (p != null && Worlds.same(p.getWorld(), world) && p.getGameMode() != org.bukkit.GameMode.SPECTATOR) {
+                winner = p;
+                break;
+            }
+        }
+        if (winner == null) {
+            return;
+        }
+        org.bukkit.Location base = winner.getLocation();
+        for (Player player : world.getPlayers()) {
+            if (player.getGameMode() == org.bukkit.GameMode.SPECTATOR && !result.winners().contains(player.getUniqueId())) {
+                // 승리자를 바라보도록 6블록 떨어진 높은 곳에 둡니다.
+                double angle = Math.random() * Math.PI * 2;
+                org.bukkit.Location spot = base.clone().add(Math.cos(angle) * 6, 3, Math.sin(angle) * 6);
+                spot.setDirection(base.toVector().add(new org.bukkit.util.Vector(0, 1, 0)).subtract(spot.toVector()));
+                player.teleportAsync(spot);
+            }
+        }
+    }
+
     @Override
     protected void onTimeUp() {
+        for (Player player : Bukkit.getOnlinePlayers()) {
+            Messages.title(player, "<gray>로비로 돌아갑니다", "");
+            player.playSound(player.getLocation(), Sound.ENTITY_ENDERMAN_TELEPORT, 0.6f, 1f);
+        }
         game.returnToLobby();
     }
 }

@@ -94,4 +94,6 @@ fi
 
 echo "[정보] 서버를 시작합니다. (종료: 콘솔에 stop 입력)"
 cd "$RUN_DIR"
+# 한글 파일 이름(프리셋)을 위해 로케일이 없으면 UTF-8로 지정
+export LANG="${LANG:-C.UTF-8}"
 exec "$JAVA" -Xms1G -Xmx"$MEMORY" -XX:+UseG1GC -Dfile.encoding=UTF-8 -Dstdout.encoding=UTF-8 -Dstderr.encoding=UTF-8 -jar "$(basename "$PAPER_JAR")" --nogui

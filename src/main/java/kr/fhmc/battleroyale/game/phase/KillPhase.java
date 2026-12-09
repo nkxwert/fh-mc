@@ -1,5 +1,6 @@
 package kr.fhmc.battleroyale.game.phase;
 
+import kr.fhmc.battleroyale.util.Worlds;
 import kr.fhmc.battleroyale.border.BorderController;
 import kr.fhmc.battleroyale.border.BorderSchedule;
 import kr.fhmc.battleroyale.game.GameManager;
@@ -51,6 +52,9 @@ public final class KillPhase extends GamePhase {
         Messages.broadcast("<red><bold>킬타임 시작!</bold></red> 마지막 1인이 될 때까지 싸우세요. <dark_gray>(제한 시간 <time>)",
                 ph("time", TimeFormat.korean(totalSeconds())));
         border.start();
+        // 자기장 가까이 가면 화면 가장자리가 붉어집니다.
+        world.getWorldBorder().setWarningDistance(8);
+        world.getWorldBorder().setWarningTimeTicks(15 * 20);
         game.modifiers().onKillStart(world);
     }
 
@@ -63,6 +67,22 @@ public final class KillPhase extends GamePhase {
             }
         }
         game.tickOfflineParticipants();
+        warnOutsideBorder();
+    }
+
+    /** 자기장 밖에 있는 생존자에게 경고 */
+    private void warnOutsideBorder() {
+        var worldBorder = world.getWorldBorder();
+        for (var part : game.participants()) {
+            org.bukkit.entity.Player player = org.bukkit.Bukkit.getPlayer(part.id());
+            if (player == null || !part.alive() || !Worlds.same(player.getWorld(), world)) {
+                continue;
+            }
+            if (!worldBorder.isInside(player.getLocation())) {
+                player.sendActionBar(Messages.mm("<red><bold>⚠ 자기장 밖!</bold></red> <yellow>안쪽으로 이동하세요"));
+                player.playSound(player.getLocation(), Sound.BLOCK_NOTE_BLOCK_BASS, 0.7f, 0.5f);
+            }
+        }
     }
 
     @Override

@@ -76,6 +76,9 @@ public final class GameManager {
     private long roundStartedAt;
     /** 팀전: 전멸한 팀의 순위(팀 번호 → 순위) */
     private final Map<Integer, Integer> teamPlacement = new HashMap<>();
+    /** 시작 카운트다운 중 움직일 수 없는 참가자(→ 풀리는 시각) */
+    private final Map<UUID, Long> frozenUntil = new ConcurrentHashMap<>();
+    private final MultiKillTracker multiKills = new MultiKillTracker();
 
     /** 비동기 채팅 이벤트에서도 읽으므로 동시성 안전한 맵 */
     private final Map<UUID, Participant> participants = new ConcurrentHashMap<>();
@@ -252,6 +255,8 @@ public final class GameManager {
         participants.clear();
         deathLocations.clear();
         teamPlacement.clear();
+        frozenUntil.clear();
+        multiKills.clear();
         roundStartedAt = System.currentTimeMillis();
         Map<UUID, Location> spawnOf = new HashMap<>();
         List<Location> shuffled = new ArrayList<>(spawns);
@@ -444,6 +449,7 @@ public final class GameManager {
         worlds.deleteCurrent();
         participants.clear();
         deathLocations.clear();
+        frozenUntil.clear();
         initialCount = 0;
         round = null;
     }
@@ -568,10 +574,22 @@ public final class GameManager {
             teamPlacement.put(victim.team(), aliveTeamCount() + 1);
         }
         Participant killerPart = killer != null ? participants.get(killer.getUniqueId()) : null;
+        Player victimOnline = Bukkit.getPlayer(victim.id());
+        if (victimOnline != null && worlds.isGameWorld(victimOnline.getWorld())) {
+            victimOnline.getWorld().strikeLightningEffect(victimOnline.getLocation()); // 피해 없는 번개 연출
+        }
         if (killerPart != null && killerPart != victim) {
             killerPart.addKill();
             Messages.broadcast("<red>☠</red> <victim>님이 <killer>님에게 처치되었습니다. <dark_gray>(생존 <alive>명)",
                     ph("victim", coloredName(victim)), ph("killer", coloredName(killerPart)), ph("alive", aliveCount()));
+            killer.sendActionBar(Messages.mm("<red><bold>⚔ 처치!</bold></red> <gray>(<white><kills>킬</white>)", ph("kills", killerPart.kills())));
+            killer.playSound(killer.getLocation(), Sound.ENTITY_EXPERIENCE_ORB_PICKUP, 1f, 0.8f);
+            int streak = multiKills.register(killerPart.id(), System.currentTimeMillis());
+            if (streak >= 2) {
+                Messages.broadcast("<gold><bold><label>!</bold></gold> <killer>님이 연속으로 처치했습니다.",
+                        ph("label", MultiKillTracker.label(streak)), ph("killer", coloredName(killerPart)));
+                Messages.title(killer, "<gold><bold>" + MultiKillTracker.label(streak) + "!</bold>", "");
+            }
         } else {
             Messages.broadcast("<red>☠</red> <victim>님이 탈락했습니다: <gray><reason></gray> <dark_gray>(생존 <alive>명)",
                     ph("victim", coloredName(victim)), ph("reason", reason), ph("alive", aliveCount()));
@@ -588,6 +606,67 @@ public final class GameManager {
             Messages.title(victimPlayer, "<red><bold>탈락</bold>", "<gray>관전 모드로 전환됩니다");
         }
         checkWin();
+        if (state().isRunning()) {
+            announceRemaining();
+        }
+    }
+
+    /** 막판 알림: 남은 생존자 3명·2명, 최후의 결투 */
+    private void announceRemaining() {
+        if (round().isTeamGame()) {
+            if (aliveTeamCount() == 2 && initialCount > 2) {
+                List<Component> labels = new ArrayList<>();
+                participants.values().stream().filter(Participant::alive).map(Participant::team).distinct().sorted()
+                        .forEach(t -> labels.add(teams.label(t)));
+                duel(labels.get(0), labels.get(1));
+            }
+            return;
+        }
+        int alive = aliveCount();
+        if (alive == 2 && initialCount > 2) {
+            List<Participant> last = participants.values().stream().filter(Participant::alive).toList();
+            duel(coloredName(last.get(0)), coloredName(last.get(1)));
+        } else if (alive == 3 && initialCount > 3) {
+            Messages.broadcast("<yellow><bold>남은 생존자 3명!</bold>");
+            for (Player player : Bukkit.getOnlinePlayers()) {
+                player.sendActionBar(Messages.mm("<yellow><bold>남은 생존자 3명!"));
+            }
+        }
+    }
+
+    private void duel(Component a, Component b) {
+        Messages.broadcast("<dark_red><bold>⚔ 최후의 결투!</bold></dark_red> <a> <gray>vs</gray> <b>", ph("a", a), ph("b", b));
+        for (Player player : Bukkit.getOnlinePlayers()) {
+            Messages.title(player, "<dark_red><bold>최후의 결투</bold>", "<a> <gray>vs</gray> <b>", ph("a", a), ph("b", b));
+            player.playSound(player.getLocation(), Sound.ENTITY_WITHER_SPAWN, 0.6f, 1f);
+        }
+    }
+
+    // ───────────────────────── 시작 카운트다운 ─────────────────────────
+
+    /** 참가자를 seconds초 동안 제자리에 묶습니다. */
+    public void freeze(UUID id, int seconds) {
+        frozenUntil.put(id, System.currentTimeMillis() + seconds * 1000L);
+    }
+
+    public void unfreeze(UUID id) {
+        frozenUntil.remove(id);
+    }
+
+    public boolean isFrozen(UUID id) {
+        Long until = frozenUntil.get(id);
+        if (until == null) {
+            return false;
+        }
+        if (System.currentTimeMillis() >= until) {
+            frozenUntil.remove(id);
+            return false;
+        }
+        return true;
+    }
+
+    public BattleRoyalePlugin plugin() {
+        return plugin;
     }
 
     private void checkWin() {

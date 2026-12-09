@@ -50,7 +50,8 @@ public final class MainMenu extends Menu {
                 () -> new ModifierMenu(menus, viewer));
         category(16, Material.BLAZE_ROD, "실시간 개입", "자기장 · 보급 · 부활 · 텔레포트 · 탈락 · 공지",
                 Permissions.canControl(viewer), () -> new InterventionMenu(menus, viewer));
-        lockedButton(22, Material.WRITABLE_BOOK, "프리셋", "6단계");
+        category(22, Material.WRITABLE_BOOK, "프리셋", "설정 전체를 이름 붙여 저장·불러오기", settings,
+                () -> new PresetMenu(menus, viewer));
         closeButton(26);
     }
 

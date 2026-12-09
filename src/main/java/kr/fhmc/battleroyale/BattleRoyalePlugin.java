@@ -3,6 +3,7 @@ package kr.fhmc.battleroyale;
 import kr.fhmc.battleroyale.command.AdminCommand;
 import kr.fhmc.battleroyale.command.StatsCommand;
 import kr.fhmc.battleroyale.display.LeaderboardDisplay;
+import kr.fhmc.battleroyale.preset.PresetManager;
 import kr.fhmc.battleroyale.stats.StatsService;
 import kr.fhmc.battleroyale.config.GameSettings;
 import kr.fhmc.battleroyale.game.GameManager;
@@ -10,6 +11,7 @@ import kr.fhmc.battleroyale.gui.MenuListener;
 import kr.fhmc.battleroyale.gui.MenuManager;
 import kr.fhmc.battleroyale.listener.ChatListener;
 import kr.fhmc.battleroyale.listener.CombatListener;
+import kr.fhmc.battleroyale.listener.FreezeListener;
 import kr.fhmc.battleroyale.listener.RulesListener;
 import kr.fhmc.battleroyale.listener.LobbyProtectionListener;
 import kr.fhmc.battleroyale.listener.PlayerConnectionListener;
@@ -24,6 +26,7 @@ public final class BattleRoyalePlugin extends JavaPlugin {
     private GameManager game;
     private MenuManager menus;
     private StatsService stats;
+    private PresetManager presets;
     private LeaderboardDisplay leaderboards;
 
     @Override
@@ -41,12 +44,16 @@ public final class BattleRoyalePlugin extends JavaPlugin {
 
         game = new GameManager(this, settings, worlds, stats);
         menus = new MenuManager(this, game, settings);
+        presets = new PresetManager(this, settings, menus::isItemEditorBusy);
+        presets.createDefaultsIfMissing();
+        menus.setPresets(presets);
 
         PluginManager pm = getServer().getPluginManager();
         pm.registerEvents(new PlayerConnectionListener(game), this);
         pm.registerEvents(new CombatListener(game), this);
         pm.registerEvents(new ChatListener(game), this);
         pm.registerEvents(new RulesListener(game), this);
+        pm.registerEvents(new FreezeListener(game), this);
         pm.registerEvents(new LobbyProtectionListener(settings, menus), this);
         pm.registerEvents(new MenuListener(), this);
         pm.registerEvents(menus.chatInput(), this);
@@ -55,7 +62,7 @@ public final class BattleRoyalePlugin extends JavaPlugin {
         pm.registerEvents(leaderboards, this);
         game.setOnRecorded(leaderboards::refresh);
 
-        new AdminCommand(this, game, menus).register();
+        new AdminCommand(this, game, menus, presets).register();
         new StatsCommand(this, menus).register();
         game.enable();
         leaderboards.start();
