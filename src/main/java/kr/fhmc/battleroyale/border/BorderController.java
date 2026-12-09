@@ -46,7 +46,7 @@ public final class BorderController {
         WorldBorder border = world.getWorldBorder();
         if (step.key().equals(lastKey)) {
             // 같은 구간 안: 축소 시작 10초 전 경고만 합니다.
-            if (step.kind() == BorderSchedule.Kind.WAITING && step.secondsLeft() == 10) {
+            if (step.kind() == BorderSchedule.Kind.WAITING && step.secondsLeft() == 10 && !isSkipped(step)) {
                 Messages.broadcast("<yellow>10초 후 자기장이 <white><size></white>까지 줄어듭니다!",
                         ph("size", (int) nextTarget(step)));
             }
@@ -57,6 +57,9 @@ public final class BorderController {
         switch (step.kind()) {
             case WAITING -> {
                 border.setSize(Math.min(step.fromSize(), border.getSize()));
+                if (isSkipped(step)) {
+                    return; // 목표가 지금 자기장보다 크면(작은 맵, 강제 축소 등) 이 단계는 조용히 건너뜁니다.
+                }
                 Messages.broadcast("<gold><n>단계 자기장</gold>이 <white><time></white> 후 <white><size></white>까지 줄어듭니다.",
                         ph("n", number), ph("time", TimeFormat.korean(step.secondsLeft())),
                         ph("size", (int) nextTarget(step)));
@@ -76,6 +79,19 @@ public final class BorderController {
                         ph("size", (int) step.toSize()));
             }
         }
+    }
+
+    /**
+     * 이 구간이 실제로는 자기장을 줄이지 않는지(목표가 현재 크기 이상).
+     * 맵이 단계 목표보다 작거나 관리자가 미리 줄여 둔 경우입니다.
+     */
+    public boolean isSkipped(BorderSchedule.Step step) {
+        double size = world.getWorldBorder().getSize();
+        return switch (step.kind()) {
+            case WAITING -> nextTarget(step) >= size;
+            case SHRINKING -> step.toSize() >= size;
+            case FINISHED -> false;
+        };
     }
 
     private double nextTarget(BorderSchedule.Step waiting) {

@@ -1,5 +1,6 @@
 package kr.fhmc.battleroyale.world;
 
+import kr.fhmc.battleroyale.util.Worlds;
 import kr.fhmc.battleroyale.config.GameSettings;
 import org.bukkit.Bukkit;
 import org.bukkit.GameRules;
@@ -36,7 +37,7 @@ public final class GameWorldManager {
     }
 
     public boolean isGameWorld(World world) {
-        return world != null && current != null && world.equals(current);
+        return current != null && Worlds.same(world, current);
     }
 
     /** 설정대로 새 게임 월드를 만듭니다. (메인 스레드에서 호출, 수 초 걸릴 수 있음) */
@@ -98,6 +99,7 @@ public final class GameWorldManager {
             plugin.getLogger().warning("게임 월드를 언로드하지 못했습니다: " + name + " (폴더 삭제는 다음 서버 시작 때 시도합니다)");
             return;
         }
+        plugin.getLogger().info("게임 월드를 삭제합니다: " + name);
         if (plugin.isEnabled()) {
             Bukkit.getScheduler().runTaskAsynchronously(plugin, () -> deleteFolder(path));
         } else {

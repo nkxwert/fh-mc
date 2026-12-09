@@ -1,5 +1,6 @@
 package kr.fhmc.battleroyale.gui.menu;
 
+import kr.fhmc.battleroyale.util.Worlds;
 import kr.fhmc.battleroyale.game.GameState;
 import kr.fhmc.battleroyale.game.Participant;
 import kr.fhmc.battleroyale.gui.ItemBuilder;
@@ -59,7 +60,7 @@ public final class InterventionMenu extends Menu {
                 List.of("<white>좌클릭</white>: 자기장 안 무작위 위치", "<white>우클릭</white>: 내 위치", needGame), running, click -> {
                     if (click.isRightClick()) {
                         World world = game().worlds().current();
-                        if (world == null || !viewer.getWorld().equals(world)) {
+                        if (world == null || !Worlds.same(viewer.getWorld(), world)) {
                             playError();
                             Messages.send(viewer, "<red>게임 월드에 있어야 합니다.");
                             return;
@@ -254,7 +255,7 @@ public final class InterventionMenu extends Menu {
 
         private void bring(Player target) {
             World world = game().worlds().current();
-            if (world == null || !viewer.getWorld().equals(world)) {
+            if (world == null || !Worlds.same(viewer.getWorld(), world)) {
                 playError();
                 Messages.send(viewer, "<red>게임 월드 안에서만 데려올 수 있습니다.");
                 return;

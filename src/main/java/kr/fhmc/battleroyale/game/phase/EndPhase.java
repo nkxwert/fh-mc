@@ -1,5 +1,6 @@
 package kr.fhmc.battleroyale.game.phase;
 
+import kr.fhmc.battleroyale.util.Worlds;
 import kr.fhmc.battleroyale.game.GameManager;
 import kr.fhmc.battleroyale.game.GameState;
 import kr.fhmc.battleroyale.game.Participant;
@@ -84,7 +85,7 @@ public final class EndPhase extends GamePhase {
         // 승리자 주변에 폭죽(종료 단계에서는 모든 피해가 막혀 있습니다)
         for (UUID id : result.winners()) {
             Player player = Bukkit.getPlayer(id);
-            if (player != null && player.getWorld().equals(world)) {
+            if (player != null && Worlds.same(player.getWorld(), world)) {
                 world.spawn(player.getLocation().add(0, 1, 0), Firework.class, firework -> {
                     var meta = firework.getFireworkMeta();
                     meta.addEffect(FireworkEffect.builder()

@@ -24,7 +24,7 @@ import static kr.fhmc.battleroyale.util.Messages.mm;
 
 /**
  * 오른쪽 사이드바 스코어보드. 모든 플레이어가 같은 스코어보드를 공유합니다.
- * (3단계 팀 색상도 이 스코어보드의 팀 기능을 사용할 예정)
+ * (팀 색·이름표도 이 스코어보드의 팀 기능을 씁니다. {@link kr.fhmc.battleroyale.game.TeamManager} 참고)
  */
 public final class SidebarDisplay {
 
@@ -90,7 +90,7 @@ public final class SidebarDisplay {
         int size = (int) Math.round(world.getWorldBorder().getSize());
         if (game.phase() instanceof KillPhase kill && kill.border().current() != null) {
             BorderSchedule.Step step = kill.border().current();
-            if (step.kind() == BorderSchedule.Kind.SHRINKING) {
+            if (step.kind() == BorderSchedule.Kind.SHRINKING && !kill.border().isSkipped(step)) {
                 return size + " <red>→ " + (int) step.toSize();
             }
         }

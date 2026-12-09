@@ -55,7 +55,11 @@ public final class BossBarDisplay {
             case KILL -> {
                 KillPhase kill = (KillPhase) phase;
                 BorderSchedule.Step step = kill.border().current();
-                if (step == null || step.kind() == BorderSchedule.Kind.FINISHED) {
+                if (step != null && step.kind() != BorderSchedule.Kind.FINISHED && kill.border().isSkipped(step)) {
+                    text = "<red>킬타임 <gray>· 자기장 <white>" + (int) kill.border().size()
+                            + " <gray>· 종료까지 <white>" + TimeFormat.clock(phase.remaining());
+                    progress = ratio(phase.remaining(), phase.totalSeconds());
+                } else if (step == null || step.kind() == BorderSchedule.Kind.FINISHED) {
                     text = "<red>킬타임 <gray>· 최종 자기장 <white>" + (int) kill.border().size()
                             + " <gray>· 종료까지 <white>" + TimeFormat.clock(phase.remaining());
                     progress = ratio(phase.remaining(), phase.totalSeconds());

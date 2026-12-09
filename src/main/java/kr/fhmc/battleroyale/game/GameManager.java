@@ -1,5 +1,6 @@
 package kr.fhmc.battleroyale.game;
 
+import kr.fhmc.battleroyale.util.Worlds;
 import kr.fhmc.battleroyale.BattleRoyalePlugin;
 import kr.fhmc.battleroyale.config.GameSettings;
 import kr.fhmc.battleroyale.config.TeamMode;
@@ -185,37 +186,52 @@ public final class GameManager {
         Messages.broadcast("<yellow>게임 맵을 생성하는 중입니다... 잠시 서버가 멈출 수 있습니다.");
 
         // 공지가 먼저 전송되도록 한 틱 뒤에 월드를 만듭니다.
-        Bukkit.getScheduler().runTask(plugin, () -> {
-            if (token != loadingToken) {
-                return;
-            }
-            World world;
-            try {
-                world = worlds.create(settings);
-            } catch (RuntimeException e) {
-                loading = false;
-                round = null;
-                plugin.getLogger().severe("게임 월드 생성 실패: " + e);
-                Messages.broadcast("<red>게임 맵 생성에 실패했습니다. 콘솔을 확인해 주세요.");
-                return;
-            }
-            Messages.broadcast("<yellow>안전한 시작 지점을 찾는 중입니다...");
-            spawnLocator.find(world, spawnCount, settings.mapSize(), settings.spawnMinDistance(), settings.spawnMaxAttempts())
-                    .whenComplete((spawns, error) -> {
-                        if (token != loadingToken) {
-                            return; // 그 사이 강제 종료됨
-                        }
-                        loading = false;
-                        if (error != null) {
-                            plugin.getLogger().warning(error.getMessage());
-                            Messages.broadcast("<red>시작 지점을 찾지 못해 게임을 취소했습니다. 다시 시작해 주세요.");
-                            round = null;
-                            worlds.deleteCurrent();
+        Bukkit.getScheduler().runTask(plugin, () -> createAndPlace(token, 1, spawnCount, players, finalLayout));
+    }
+
+    /** 무작위 시드에서 시작 지점을 못 찾으면(대부분 바다 등) 새 맵으로 다시 시도하는 횟수 */
+    private static final int MAX_MAP_ATTEMPTS = 3;
+
+    private void createAndPlace(int token, int attempt, int spawnCount, List<Player> players, List<List<UUID>> layout) {
+        if (token != loadingToken) {
+            return;
+        }
+        World world;
+        try {
+            world = worlds.create(settings);
+        } catch (RuntimeException e) {
+            loading = false;
+            round = null;
+            plugin.getLogger().severe("게임 월드 생성 실패: " + e);
+            Messages.broadcast("<red>게임 맵 생성에 실패했습니다. 콘솔을 확인해 주세요.");
+            return;
+        }
+        Messages.broadcast("<yellow>안전한 시작 지점을 찾는 중입니다...");
+        spawnLocator.find(world, spawnCount, settings.mapSize(), settings.spawnMinDistance(), settings.spawnMaxAttempts())
+                .whenComplete((spawns, error) -> {
+                    if (token != loadingToken) {
+                        return; // 그 사이 강제 종료됨
+                    }
+                    if (error != null) {
+                        plugin.getLogger().warning(error.getMessage());
+                        worlds.deleteCurrent();
+                        if (settings.isRandomSeed() && attempt < MAX_MAP_ATTEMPTS) {
+                            Messages.broadcast("<yellow>시작 지점이 부족한 맵이라 새 맵을 만듭니다... <gray>(<n>/<max>)",
+                                    ph("n", attempt + 1), ph("max", MAX_MAP_ATTEMPTS));
+                            Bukkit.getScheduler().runTask(plugin,
+                                    () -> createAndPlace(token, attempt + 1, spawnCount, players, layout));
                             return;
                         }
-                        beginPrep(world, spawns, players, finalLayout);
-                    });
-        });
+                        loading = false;
+                        round = null;
+                        Messages.broadcast(settings.isRandomSeed()
+                                ? "<red>시작 지점을 찾지 못해 게임을 취소했습니다. 맵 크기를 늘리거나 다시 시작해 주세요."
+                                : "<red>이 시드에서 시작 지점을 찾지 못해 게임을 취소했습니다. 다른 시드나 더 큰 맵을 써 주세요.");
+                        return;
+                    }
+                    loading = false;
+                    beginPrep(world, spawns, players, layout);
+                });
     }
 
     private void beginPrep(World world, List<Location> spawns, List<Player> players, List<List<UUID>> layout) {
@@ -593,7 +609,7 @@ public final class GameManager {
             return;
         }
         PlayerReset.reset(player, GameMode.SPECTATOR);
-        if (!world.equals(player.getWorld())) {
+        if (!Worlds.same(world, player.getWorld())) {
             player.teleport(spectatorSpawn());
         }
     }

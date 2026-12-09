@@ -4,7 +4,7 @@ import java.util.Collection;
 import java.util.Optional;
 
 /**
- * 승리 판정 방식. 개인전은 {@link SoloWinCondition}, 팀전은 3단계에서 추가됩니다.
+ * 승리 판정 방식. 개인전은 {@link SoloWinCondition}, 팀전은 {@link TeamWinCondition}.
  */
 public interface WinCondition {
 

@@ -1,5 +1,6 @@
 package kr.fhmc.battleroyale.listener;
 
+import kr.fhmc.battleroyale.util.Worlds;
 import kr.fhmc.battleroyale.config.GameSettings;
 import kr.fhmc.battleroyale.gui.MenuManager;
 import kr.fhmc.battleroyale.util.Items;
@@ -30,7 +31,7 @@ public final class LobbyProtectionListener implements Listener {
     }
 
     private boolean inLobby(World world) {
-        return world.equals(settings.lobbyWorld());
+        return Worlds.same(world, settings.lobbyWorld());
     }
 
     @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
