@@ -96,5 +96,7 @@ ONLINE_MODE=false ./scripts/run-server.sh   # 정품 인증 끄기(한 PC에서 
 
 - **플러그인 이름 바꾸기:** `gradle.properties`의 `pluginName` 한 곳만 바꾸면 plugin.yml과 jar 이름에 반영됩니다.
   (데이터 폴더 이름도 바뀌므로 기존 서버라면 `plugins/<예전 이름>/` 폴더를 새 이름으로 옮기세요.)
+- **릴리스:** `gradle.properties`의 `pluginVersion`을 올려 `Core`(또는 기본 브랜치)에 푸시하면 GitHub Actions가 빌드·테스트 후
+  Release `v<버전>`을 만들고 `<pluginName>-<버전>.jar`를 올립니다. 같은 버전의 릴리스가 이미 있으면 빌드만 합니다(`.github/workflows/release.yml`).
 - Paper 버전 올리기: `gradle.properties`의 `paperApiVersion`, `paperServerVersion`
 - 패키지 구조: `game`(상태 머신·참가자·팀) · `border` · `world` · `config` · `gui` · `modifier`(특수 규칙, 새 규칙은 `ModifierManager`에 한 줄 등록) · `live`(보급 상자) · `stats` · `preset` · `display` · `listener` · `command`
