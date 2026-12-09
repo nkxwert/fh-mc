@@ -1,0 +1,34 @@
+package kr.fhmc.battleroyale.util;
+
+import org.bukkit.GameMode;
+import org.bukkit.attribute.Attribute;
+import org.bukkit.attribute.AttributeInstance;
+import org.bukkit.entity.Player;
+import org.bukkit.potion.PotionEffect;
+
+/** 플레이어 상태(인벤토리, 체력, 경험치 등)를 초기화합니다. */
+public final class PlayerReset {
+
+    private PlayerReset() {
+    }
+
+    public static void reset(Player player, GameMode mode) {
+        player.setGameMode(mode);
+        player.getInventory().clear();
+        player.getEnderChest().clear();
+        player.setItemOnCursor(null);
+        AttributeInstance maxHealth = player.getAttribute(Attribute.MAX_HEALTH);
+        player.setHealth(maxHealth != null ? maxHealth.getValue() : 20.0);
+        player.setFoodLevel(20);
+        player.setSaturation(5f);
+        player.setExhaustion(0f);
+        player.setLevel(0);
+        player.setExp(0f);
+        player.setFireTicks(0);
+        player.setFallDistance(0f);
+        player.setFreezeTicks(0);
+        for (PotionEffect effect : player.getActivePotionEffects()) {
+            player.removePotionEffect(effect.getType());
+        }
+    }
+}

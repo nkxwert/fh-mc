@@ -1,0 +1,101 @@
+package kr.fhmc.battleroyale.game.phase;
+
+import kr.fhmc.battleroyale.game.GameManager;
+import kr.fhmc.battleroyale.game.GameState;
+import kr.fhmc.battleroyale.game.Participant;
+import kr.fhmc.battleroyale.game.WinResult;
+import kr.fhmc.battleroyale.util.Messages;
+import org.bukkit.Bukkit;
+import org.bukkit.Color;
+import org.bukkit.FireworkEffect;
+import org.bukkit.GameRules;
+import org.bukkit.Sound;
+import org.bukkit.World;
+import org.bukkit.entity.Firework;
+import org.bukkit.entity.Player;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.UUID;
+
+import static kr.fhmc.battleroyale.util.Messages.ph;
+
+/** 종료: 승리 연출을 보여준 뒤 로비로 돌아갑니다. */
+public final class EndPhase extends GamePhase {
+
+    private final World world;
+    private final WinResult result;
+
+    public EndPhase(GameManager game, World world, WinResult result) {
+        super(game, game.settings().endSeconds());
+        this.world = world;
+        this.result = result;
+    }
+
+    @Override
+    public GameState state() {
+        return GameState.END;
+    }
+
+    public WinResult result() {
+        return result;
+    }
+
+    @Override
+    public void enter() {
+        world.setGameRule(GameRules.PVP, false);
+        if (result.isDraw()) {
+            Messages.broadcast("<gray>게임이 <white>무승부</white>로 끝났습니다. <dark_gray>(<reason>)", ph("reason", result.reason()));
+            Bukkit.getOnlinePlayers().forEach(p ->
+                    Messages.title(p, "<gray><bold>무승부</bold>", "<dark_gray><reason>", ph("reason", result.reason())));
+            return;
+        }
+        List<String> names = new ArrayList<>();
+        for (UUID id : result.winners()) {
+            Participant p = game.participant(id);
+            names.add(p != null ? p.name() : "?");
+        }
+        String winnerNames = String.join(", ", names);
+        int kills = result.winners().stream().map(game::participant)
+                .mapToInt(p -> p == null ? 0 : p.kills()).sum();
+        Messages.broadcast("<gold><bold>🏆 <name></bold></gold> 님이 승리했습니다! <dark_gray>(처치 <kills>)",
+                ph("name", winnerNames), ph("kills", kills));
+        for (Player player : Bukkit.getOnlinePlayers()) {
+            if (result.winners().contains(player.getUniqueId())) {
+                Messages.title(player, "<gold><bold>승리!</bold>", "<yellow>마지막 생존자입니다");
+                player.playSound(player.getLocation(), Sound.UI_TOAST_CHALLENGE_COMPLETE, 1f, 1f);
+            } else {
+                Messages.title(player, "<gold><name></gold>", "<gray>님이 승리했습니다", ph("name", winnerNames));
+            }
+        }
+    }
+
+    @Override
+    protected void onSecond(int remaining) {
+        // 승리자 주변에 폭죽(종료 단계에서는 모든 피해가 막혀 있습니다)
+        for (UUID id : result.winners()) {
+            Player player = Bukkit.getPlayer(id);
+            if (player != null && player.getWorld().equals(world)) {
+                world.spawn(player.getLocation().add(0, 1, 0), Firework.class, firework -> {
+                    var meta = firework.getFireworkMeta();
+                    meta.addEffect(FireworkEffect.builder()
+                            .with(FireworkEffect.Type.BALL_LARGE)
+                            .withColor(Color.ORANGE, Color.YELLOW, Color.RED)
+                            .withFade(Color.WHITE)
+                            .flicker(true)
+                            .build());
+                    meta.setPower(1);
+                    firework.setFireworkMeta(meta);
+                });
+            }
+        }
+        if (remaining == 3) {
+            Messages.broadcast("<gray>잠시 후 로비로 이동합니다.");
+        }
+    }
+
+    @Override
+    protected void onTimeUp() {
+        game.returnToLobby();
+    }
+}

@@ -1,0 +1,75 @@
+# ─────────────────────────────────────────────
+#  배틀로얄 설정 파일
+#  2단계부터는 관리자 GUI에서 바꾸면 이 파일에 즉시 저장됩니다.
+#  시간 단위는 전부 "초"입니다.
+# ─────────────────────────────────────────────
+
+lobby:
+  # 로비로 쓸 월드 이름. 비워두면 서버 기본 월드를 씁니다.
+  world: ""
+  # 로비 도착 위치. /br setlobby 로 지정하며, 없으면 로비 월드의 스폰을 씁니다.
+  location: null
+  # 게임을 시작할 수 있는 최소 인원
+  min-players: 2
+
+game:
+  # 광물 시간(PvP 금지) 길이
+  prep-seconds: 900
+  # 킬타임 길이. 이 시간 안에 승부가 안 나면 무승부로 끝납니다.
+  kill-seconds: 1500
+  # 승리 연출 후 로비로 돌아가기까지의 시간
+  end-seconds: 10
+  # 킬타임 중 접속이 끊긴 참가자가 이 시간 안에 돌아오지 않으면 탈락합니다.
+  # (광물 시간에는 언제든 재접속하면 그대로 복귀합니다.)
+  reconnect-seconds: 60
+
+map:
+  # random 이면 매 판 무작위, 숫자를 적으면 그 시드로 생성합니다.
+  seed: random
+  # 맵(월드보더) 한 변의 길이(블록)
+  size: 1000
+  # 광물 배율. 1.0 = 바닐라, 2.0 = 약 두 배, 0.5 = 약 절반
+  ore-multiplier: 1.0
+  # 시간대: day(낮 고정), noon(정오 고정), night(밤 고정), cycle(흐름)
+  time: day
+  # 날씨: clear(맑음 고정), rain(비 고정), thunder(뇌우 고정), cycle(자연 변화)
+  weather: clear
+  # 난이도: peaceful, easy, normal, hard
+  difficulty: normal
+
+spawn:
+  # 참가자끼리 떨어져야 하는 최소 거리. 자리가 부족하면 자동으로 조금씩 줄입니다.
+  min-distance: 150
+  # 한 사람의 자리를 찾을 때 시도 횟수(넘으면 최소 거리를 20% 줄여 다시 시도)
+  max-attempts: 40
+
+border:
+  # 킬타임 시작 시 자기장 크기. 0이면 맵 크기와 같습니다.
+  start-size: 0
+  # 자기장 밖에서 1블록당 받는 초당 피해
+  damage-amount: 1.0
+  # 자기장 밖에서 피해 없이 버틸 수 있는 거리
+  damage-buffer: 0.0
+  # 단계별 축소. 위에서부터 차례로 진행됩니다.
+  #   wait   : 축소 시작 전 멈춰 있는 시간
+  #   target : 이 단계에서 줄어들 최종 크기(한 변 길이)
+  #   shrink : 축소에 걸리는 시간
+  # 마지막 단계의 target이 최종 크기입니다.
+  phases:
+    - { wait: 60,  target: 600, shrink: 300 }
+    - { wait: 120, target: 300, shrink: 240 }
+    - { wait: 120, target: 100, shrink: 180 }
+    - { wait: 90,  target: 30,  shrink: 120 }
+
+kit:
+  # 광물 시간 시작 시 지급하는 경험치 레벨
+  level: 30
+  # 지급 아이템 (2단계에서 상자 GUI 편집 기능이 추가됩니다)
+  items:
+    - { material: enchanting_table, amount: 1 }
+    - { material: bookshelf, amount: 15 }
+    - { material: lapis_lazuli, amount: 32 }
+    - { material: cooked_beef, amount: 16 }
+  # 포션 효과. seconds가 0이면 광물 시간이 끝날 때까지 유지됩니다.
+  effects:
+    - { type: haste, amplifier: 1, seconds: 0 }

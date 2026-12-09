@@ -1,0 +1,7 @@
+.gradle/
+build/
+.idea/
+*.iml
+out/
+# 로컬 테스트 서버
+run/

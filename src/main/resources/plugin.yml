@@ -1,0 +1,12 @@
+# name과 version 값은 빌드할 때 gradle.properties에서 채워집니다.
+name: ${name}
+version: '${version}'
+main: kr.fhmc.battleroyale.BattleRoyalePlugin
+api-version: '26.3'
+description: 바로 아레나 스타일 배틀로얄 PvP 플러그인
+authors: [fh-mc]
+
+permissions:
+  battleroyale.admin:
+    description: 배틀로얄 관리자 기능(게임 제어, 관리자 아이템, 설정 변경)
+    default: op
