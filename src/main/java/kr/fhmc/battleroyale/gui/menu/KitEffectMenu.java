@@ -58,8 +58,8 @@ public final class KitEffectMenu extends Menu {
                             "",
                             "<white>좌/우클릭</white>: 세기 +1 / -1",
                             "<white>Shift</white>+좌/우클릭: 지속 시간 +30초 / -30초",
-                            "<white>Q</white>: 지속 시간 직접 입력 <dark_gray>(0 = 광물 시간 동안)",
-                            "<white>Ctrl+Q</white>: 삭제")
+                            "<white><key:key.drop></white> 또는 <white>숫자키</white>: 지속 시간 직접 입력 <dark_gray>(0 = 광물 시간 동안)",
+                            "<white>Ctrl+<key:key.drop></white>: 삭제")
                     .lore(nextGameNote())
                     .build();
             set(slots[i], icon, click -> {
@@ -68,7 +68,7 @@ public final class KitEffectMenu extends Menu {
                     case RIGHT -> update(index, e -> new KitEffect(e.type(), Math.max(0, e.amplifier() - 1), e.seconds()));
                     case SHIFT_LEFT -> update(index, e -> new KitEffect(e.type(), e.amplifier(), Math.min(MAX_SECONDS, e.seconds() + 30)));
                     case SHIFT_RIGHT -> update(index, e -> new KitEffect(e.type(), e.amplifier(), Math.max(0, e.seconds() - 30)));
-                    case DROP -> menus.input(viewer, "<gold>지속 시간</gold>을 입력하세요. <gray>0이면 광물 시간 동안, 최대 1시간", text -> {
+                    case DROP, NUMBER_KEY -> menus.input(viewer, "<gold>지속 시간</gold>을 입력하세요. <gray>0이면 광물 시간 동안, 최대 1시간", text -> {
                         OptionalInt seconds = TimeInput.parse(text);
                         if (seconds.isEmpty() || seconds.getAsInt() > MAX_SECONDS) {
                             return "0 ~ 3600초 사이로 입력해 주세요. 예: 0, 5분, 90";

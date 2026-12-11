@@ -64,13 +64,14 @@ public final class MapMenu extends Menu {
         lore.add("현재: <yellow>" + (s.isRandomSeed() ? "랜덤 (매 판 다름)" : s.seed()));
         lore.add("");
         lore.add("<white>좌클릭</white>: 랜덤으로");
-        lore.add("<white>우클릭</white> 또는 <white>Q</white>: 시드 직접 입력");
+        lore.add("<white>우클릭</white>, <white><key:key.drop></white>, <white>숫자키</white>: 시드 직접 입력");
         lore.addAll(nextGameNote());
         set(slot, ItemBuilder.of(Material.WHEAT_SEEDS).name("<gold>시드").lore(lore).glow(!s.isRandomSeed()).build(), click -> {
             if (click == ClickType.LEFT) {
                 s.setSeed("random");
                 playClick();
-            } else if (click == ClickType.RIGHT || click == ClickType.DROP || click == ClickType.CONTROL_DROP) {
+            } else if (click == ClickType.RIGHT || click == ClickType.DROP || click == ClickType.CONTROL_DROP
+                    || click == ClickType.NUMBER_KEY) {
                 menus.input(viewer, "<gold>시드</gold>를 입력하세요. <gray>숫자 또는 문자, <white>랜덤</white>을 입력하면 매 판 무작위", text -> {
                     if (text.length() > 64) {
                         return "64자 이하로 입력해 주세요.";

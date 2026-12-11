@@ -192,7 +192,7 @@ public abstract class Menu implements InventoryHolder {
         lore.add("");
         lore.add("<white>좌클릭</white> +" + spec.format(spec.step()) + "  <white>우클릭</white> -" + spec.format(spec.step()));
         lore.add("<white>Shift</white>+클릭: ±" + spec.format(spec.bigStep()));
-        lore.add("<white>Q</white>: 채팅으로 직접 입력");
+        lore.add("<white><key:key.drop></white> 또는 <white>숫자키</white>: 채팅으로 직접 입력");
         lore.addAll(nextGameNote());
         set(slot, ItemBuilder.of(icon).name("<gold>" + name).lore(lore).build(), click -> {
             Adjust adjust = adjustOf(click);
@@ -277,7 +277,7 @@ public abstract class Menu implements InventoryHolder {
             case RIGHT -> Adjust.DECREASE;
             case SHIFT_LEFT -> Adjust.INCREASE_BIG;
             case SHIFT_RIGHT -> Adjust.DECREASE_BIG;
-            case DROP, CONTROL_DROP -> Adjust.INPUT;
+            case DROP, CONTROL_DROP, NUMBER_KEY -> Adjust.INPUT; // 버리기 키(키 설정에 따라 다름) 또는 숫자키
             default -> Adjust.NONE;
         };
     }

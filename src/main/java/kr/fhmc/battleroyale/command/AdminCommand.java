@@ -56,9 +56,16 @@ public final class AdminCommand {
         LiteralArgumentBuilder<CommandSourceStack> root = Commands.literal("br")
                 .requires(src -> Permissions.isAdmin(src.getSender()))
                 .executes(ctx -> {
-                    help(ctx.getSource().getSender());
+                    // /br 만 입력: 게임 안이면 관리자 GUI, 콘솔이면 도움말
+                    CommandSender sender = ctx.getSource().getSender();
+                    if (sender instanceof Player player) {
+                        menus.openMain(player);
+                    } else {
+                        help(sender);
+                    }
                     return Command.SINGLE_SUCCESS;
                 });
+        sub(root, "?", "도움말", Permissions::isAdmin, this::help);
         sub(root, "menu", "메뉴", Permissions::isAdmin, this::openMenu);
         sub(root, "start", "시작", Permissions::canControl, game::start);
         sub(root, "pause", "일시정지", Permissions::canControl, game::pause);
@@ -132,9 +139,10 @@ public final class AdminCommand {
     }
 
     private void help(CommandSender sender) {
-        Messages.send(sender, "<gold>관리 명령어 <gray>(/br 또는 /배틀로얄)");
+        Messages.send(sender, "<gold>관리 명령어 <gray>(/br 만 입력하면 관리자 GUI, /br ? 는 이 도움말)");
         String[][] lines = {
-                {"menu | 메뉴", "관리자 GUI를 엽니다"},
+                {"(없음) | menu | 메뉴", "관리자 GUI를 엽니다"},
+                {"? | 도움말", "이 도움말을 봅니다"},
                 {"start | 시작", "맵을 만들고 게임을 시작합니다"},
                 {"pause | 일시정지", "타이머와 자기장을 멈춥니다"},
                 {"resume | 재개", "일시정지를 풉니다"},
