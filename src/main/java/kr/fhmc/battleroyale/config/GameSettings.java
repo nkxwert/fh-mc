@@ -148,7 +148,7 @@ public final class GameSettings {
 
         enabledModifiers = new LinkedHashSet<>(c.getStringList("rules.modifiers"));
         attackSpeed = clamp(c.getDouble("rules.attack-speed", 4.0), 0.5, 1024);
-        furnaceSpeed = clamp(c.getDouble("rules.furnace-speed", 1.0), 0.5, 20);
+        furnaceSpeed = clamp(c.getDouble("rules.furnace-speed", 1.0), 0.5, 200);
         randomEventSeconds = clamp(c.getInt("rules.random-event-seconds", 180), 30, 1800);
         kdMinGames = clamp(c.getInt("stats.kd-min-games", 5), 1, 1000);
         leaderboardRefreshSeconds = clamp(c.getInt("stats.leaderboard-refresh-seconds", 300), 30, 3600);
@@ -404,7 +404,7 @@ public final class GameSettings {
     }
 
     public void setFurnaceSpeed(double value) {
-        furnaceSpeed = clamp(value, 0.5, 20);
+        furnaceSpeed = clamp(value, 0.5, 200);
         put("rules.furnace-speed", furnaceSpeed);
     }
 

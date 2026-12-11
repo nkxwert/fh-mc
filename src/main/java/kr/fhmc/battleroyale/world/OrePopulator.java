@@ -16,7 +16,7 @@ import java.util.Set;
 
 /**
  * 광물 배율을 적용하는 블록 채우기 단계.
- * - 배율 > 1: 바닐라 광물 주변의 돌을 같은 광물로 바꿔 광맥을 키웁니다.
+ * - 배율 > 1: 바닐라 광물에 붙은 돌을 같은 광물로 바꿔 광맥을 키웁니다(광물 수가 약 배율만큼).
  * - 배율 < 1: 바닐라 광물 일부를 돌로 되돌립니다.
  * 바닐라 생성이 끝난 청크마다 한 번씩 호출됩니다.
  */
@@ -86,23 +86,31 @@ public final class OrePopulator extends BlockPopulator {
             return;
         }
 
+        // 광물 하나당 (배율 - 1)개를 더 만듭니다. 광맥에 붙은 돌을 골라 광맥을 키우고,
+        // 고른 칸이 돌이 아니면(이미 광물, 공기 등) 다시 시도해 높은 배율도 제대로 채웁니다.
         double extra = multiplier - 1.0;
         for (int[] p : ores) {
             Material[] variants = VARIANTS.get(region.getType(p[0], p[1], p[2]));
             int copies = (int) extra + (random.nextDouble() < extra - (int) extra ? 1 : 0);
-            for (int i = 0; i < copies; i++) {
-                // 주변 칸(최대 2칸 거리) 중 무작위 하나를 시도합니다.
-                int x = p[0] + random.nextInt(5) - 2;
-                int y = p[1] + random.nextInt(5) - 2;
-                int z = p[2] + random.nextInt(5) - 2;
-                if (y < info.getMinHeight() || y >= info.getMaxHeight() || !region.isInRegion(x, y, z)) {
+            List<int[]> vein = new ArrayList<>();
+            vein.add(p);
+            int placed = 0;
+            for (int attempt = 0; placed < copies && attempt < copies * 8; attempt++) {
+                int[] from = vein.get(random.nextInt(vein.size()));
+                int x = from[0] + random.nextInt(3) - 1;
+                int y = from[1] + random.nextInt(3) - 1;
+                int z = from[2] + random.nextInt(3) - 1;
+                // 이 청크 안에만 놓습니다. 옆 청크에 놓으면 그 청크를 처리할 때 원래 광물로 다시 세어 배율이 겹칩니다.
+                if (y < info.getMinHeight() || y >= info.getMaxHeight()
+                        || x < baseX || x >= baseX + 16 || z < baseZ || z >= baseZ + 16) {
                     continue;
                 }
                 Material host = region.getType(x, y, z);
-                if (STONES.contains(host)) {
-                    region.setType(x, y, z, variants[0]);
-                } else if (DEEPSLATES.contains(host)) {
-                    region.setType(x, y, z, variants[1]);
+                Material ore = STONES.contains(host) ? variants[0] : DEEPSLATES.contains(host) ? variants[1] : null;
+                if (ore != null) {
+                    region.setType(x, y, z, ore);
+                    vein.add(new int[]{x, y, z});
+                    placed++;
                 }
             }
         }

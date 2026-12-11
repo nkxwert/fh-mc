@@ -60,6 +60,7 @@ public final class KillPhase extends GamePhase {
         Messages.broadcast("<red><bold>킬타임 시작!</bold></red> 마지막 1인이 될 때까지 싸우세요. <dark_gray>(제한 시간 <time>)",
                 ph("time", TimeFormat.korean(totalSeconds())));
         border.start();
+        game.removePrepEffects();
         // 자기장 가까이 가면 화면 가장자리가 붉어집니다.
         world.getWorldBorder().setWarningDistance(game.round().borderWarningDistance());
         world.getWorldBorder().setWarningTimeTicks(game.round().borderWarningSeconds() * 20);

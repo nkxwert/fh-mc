@@ -90,7 +90,10 @@ public final class KitSettings {
         saveAndNotify();
     }
 
-    /** 플레이어에게 지급품을 줍니다. prepSeconds는 "광물 시간 동안" 효과의 길이로 쓰입니다. */
+    /**
+     * 플레이어에게 지급품을 줍니다.
+     * @param prepSeconds 남은 광물 시간. "광물 시간 동안" 효과의 길이이며, 0 이하(킬타임 중 부활 등)면 그 효과는 주지 않습니다.
+     */
     public void apply(Player player, int prepSeconds) {
         player.setLevel(level);
         PlayerInventory inventory = player.getInventory();
@@ -105,7 +108,23 @@ public final class KitSettings {
         });
         for (KitEffect effect : effects) {
             int seconds = effect.seconds() > 0 ? effect.seconds() : prepSeconds;
+            if (seconds <= 0) {
+                continue;
+            }
             player.addPotionEffect(new PotionEffect(effect.type(), seconds * 20, effect.amplifier(), false, false, true));
+        }
+    }
+
+    /** "광물 시간 동안" 효과를 없앱니다(광물 시간이 끝나거나 건너뛰었을 때). 특수 규칙의 무한 효과는 건드리지 않습니다. */
+    public void removePrepEffects(Player player) {
+        for (KitEffect effect : effects) {
+            if (effect.seconds() != 0) {
+                continue;
+            }
+            PotionEffect current = player.getPotionEffect(effect.type());
+            if (current != null && !current.isInfinite() && current.getAmplifier() == effect.amplifier()) {
+                player.removePotionEffect(effect.type());
+            }
         }
     }
 

@@ -569,8 +569,24 @@ public final class GameManager {
 
     /** 지급품과 특수 규칙 개인 효과 적용(텔레포트 후) */
     public void equip(Player player) {
-        settings.kit().apply(player, round().prepSeconds());
+        // "광물 시간 동안" 효과는 남은 광물 시간만큼만(킬타임 중 부활이면 주지 않음)
+        int prepLeft = switch (state()) {
+            case KILL, END -> 0;
+            case PREP -> phase.remaining();
+            default -> round().prepSeconds();
+        };
+        settings.kit().apply(player, prepLeft);
         modifiers.applyTo(player);
+    }
+
+    /** 광물 시간이 끝나면(건너뛰기 포함) "광물 시간 동안" 효과를 없앱니다. */
+    public void removePrepEffects() {
+        for (Participant part : participants.values()) {
+            Player player = Bukkit.getPlayer(part.id());
+            if (player != null && part.alive()) {
+                settings.kit().removePrepEffects(player);
+            }
+        }
     }
 
     /** 참가자를 탈락시킵니다. killer가 참가자면 처치 수가 올라갑니다. */

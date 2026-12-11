@@ -17,7 +17,7 @@ public final class ModifierMenu extends Menu {
 
     private static final int[] RULE_SLOTS = {10, 11, 12, 13, 14, 15, 16, 19, 20, 21, 22, 23, 24, 25};
     static final NumberSpec ATTACK_SPEED = NumberSpec.decimal(0.5, 1024, 0.5, 4, 1);
-    static final NumberSpec FURNACE_SPEED = NumberSpec.decimal(0.5, 20, 0.5, 2, 1);
+    static final NumberSpec FURNACE_SPEED = NumberSpec.decimal(0.5, 200, 0.5, 10, 1);
     static final NumberSpec EVENT_INTERVAL = NumberSpec.seconds(30, 1800, 30, 300);
 
     public ModifierMenu(MenuManager menus, Player viewer) {
