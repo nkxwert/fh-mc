@@ -10,7 +10,7 @@ public enum Adjust {
     INCREASE_BIG,
     /** Shift + 우클릭 */
     DECREASE_BIG,
-    /** Q: 채팅으로 직접 입력 */
+    /** 버리기 키·숫자키: 입력창으로 직접 입력 */
     INPUT,
     /** 그 밖의 클릭(무시) */
     NONE

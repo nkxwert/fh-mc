@@ -192,7 +192,7 @@ public abstract class Menu implements InventoryHolder {
         lore.add("");
         lore.add("<white>좌클릭</white> +" + spec.format(spec.step()) + "  <white>우클릭</white> -" + spec.format(spec.step()));
         lore.add("<white>Shift</white>+클릭: ±" + spec.format(spec.bigStep()));
-        lore.add("<white><key:key.drop></white> 또는 <white>숫자키</white>: 채팅으로 직접 입력");
+        lore.add("<white><key:key.drop></white> 또는 <white>숫자키</white>: 직접 입력");
         lore.addAll(nextGameNote());
         set(slot, ItemBuilder.of(icon).name("<gold>" + name).lore(lore).build(), click -> {
             Adjust adjust = adjustOf(click);
