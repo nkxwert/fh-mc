@@ -84,6 +84,9 @@ public final class EndPhase extends GamePhase {
     @Override
     protected void onSecond(int remaining) {
         // 승리자 주변에 폭죽(종료 단계에서는 모든 피해가 막혀 있습니다)
+        if (!game.settings().endFireworks()) {
+            return;
+        }
         for (UUID id : result.winners()) {
             Player player = Bukkit.getPlayer(id);
             if (player != null && Worlds.same(player.getWorld(), world)) {

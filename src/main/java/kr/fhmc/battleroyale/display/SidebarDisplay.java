@@ -69,7 +69,7 @@ public final class SidebarDisplay {
         } else {
             GamePhase phase = game.phase();
             lines.add(mm("<gray>단계: " + state.color() + state.displayName()));
-            String time = TimeFormat.clock(phase.remaining());
+            String time = phase.totalSeconds() <= 0 ? "-" : TimeFormat.clock(phase.remaining());
             lines.add(mm("<gray>남은 시간: <white>" + time + (game.isPaused() ? " <red>(정지)" : "")));
             lines.add(Component.text(" "));
             if (game.isTeamGame()) {

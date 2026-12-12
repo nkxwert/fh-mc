@@ -43,6 +43,7 @@ public final class GameSettings {
     private int prepSeconds;
     private int killSeconds;
     private int endSeconds;
+    private boolean endFireworks;
     private int reconnectSeconds;
     private int returnSeconds;
 
@@ -115,7 +116,8 @@ public final class GameSettings {
 
         prepSeconds = clamp(c.getInt("game.prep-seconds", 900), 10, 7200);
         killSeconds = clamp(c.getInt("game.kill-seconds", 1500), 10, 14400);
-        endSeconds = clamp(c.getInt("game.end-seconds", 10), 3, 120);
+        endSeconds = clamp(c.getInt("game.end-seconds", 10), 0, 120);
+        endFireworks = c.getBoolean("game.end-fireworks", true);
         reconnectSeconds = clamp(c.getInt("game.reconnect-seconds", 60), 0, 1800);
         returnSeconds = clamp(c.getInt("game.return-seconds", 3), 0, 60);
 
@@ -248,8 +250,13 @@ public final class GameSettings {
     }
 
     public void setEndSeconds(int value) {
-        endSeconds = clamp(value, 3, 120);
+        endSeconds = clamp(value, 0, 120);
         put("game.end-seconds", endSeconds);
+    }
+
+    public void setEndFireworks(boolean value) {
+        endFireworks = value;
+        put("game.end-fireworks", value);
     }
 
     public void setReconnectSeconds(int value) {
@@ -468,7 +475,9 @@ public final class GameSettings {
     public int minPlayers() { return minPlayers; }
     public int prepSeconds() { return prepSeconds; }
     public int killSeconds() { return killSeconds; }
+    /** 0이면 관리자가 끝낼 때까지 종료 화면 유지 */
     public int endSeconds() { return endSeconds; }
+    public boolean endFireworks() { return endFireworks; }
     public int reconnectSeconds() { return reconnectSeconds; }
     public int returnSeconds() { return returnSeconds; }
     public String seed() { return seed; }

@@ -18,7 +18,7 @@ public final class ProgressMenu extends Menu {
 
     static final NumberSpec PREP = NumberSpec.seconds(10, 7200, 30, 300);
     static final NumberSpec KILL = NumberSpec.seconds(10, 14400, 60, 300);
-    static final NumberSpec END = NumberSpec.seconds(3, 120, 1, 5);
+    static final NumberSpec END = NumberSpec.seconds(0, 120, 1, 5);
     static final NumberSpec RECONNECT = NumberSpec.seconds(0, 1800, 10, 60);
     static final NumberSpec MIN_PLAYERS = NumberSpec.integer(1, 100, 1, 5);
     static final NumberSpec BORDER_START = NumberSpec.integer(0, 20000, 50, 500);
@@ -48,7 +48,10 @@ public final class ProgressMenu extends Menu {
         numberButton(11, Material.IRON_SWORD, "킬타임", List.of("PvP가 허용되는 시간", "끝날 때까지 승부가 안 나면 무승부"),
                 KILL, s::killSeconds, v -> s.setKillSeconds((int) v), null);
         numberButton(12, Material.FIREWORK_ROCKET, "종료 연출 시간", List.of("승리 연출 후 로비로 돌아가기까지"),
-                END, s::endSeconds, v -> s.setEndSeconds((int) v), null);
+                END, s::endSeconds, v -> s.setEndSeconds((int) v),
+                v -> v == 0 ? "무제한 (/br 종료로 로비 이동)" : TimeFormat.korean((int) v));
+        toggleButton(16, Material.FIREWORK_STAR, "승리 폭죽", List.of("게임이 끝나면 승리자 주변에 폭죽을 터뜨립니다."),
+                s::endFireworks, s::setEndFireworks);
         numberButton(13, Material.ENDER_PEARL, "재접속 대기", List.of("킬타임 중 접속이 끊긴 참가자를", "탈락시키기 전까지 기다리는 시간"),
                 RECONNECT, s::reconnectSeconds, v -> s.setReconnectSeconds((int) v),
                 v -> v == 0 ? "즉시 탈락" : TimeFormat.korean((int) v));
