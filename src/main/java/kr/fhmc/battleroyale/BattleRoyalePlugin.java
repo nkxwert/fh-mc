@@ -2,6 +2,7 @@ package kr.fhmc.battleroyale;
 
 import kr.fhmc.battleroyale.command.AdminCommand;
 import kr.fhmc.battleroyale.command.StatsCommand;
+import kr.fhmc.battleroyale.command.TopCommand;
 import kr.fhmc.battleroyale.display.LeaderboardDisplay;
 import kr.fhmc.battleroyale.preset.PresetManager;
 import kr.fhmc.battleroyale.stats.StatsService;
@@ -64,6 +65,7 @@ public final class BattleRoyalePlugin extends JavaPlugin {
 
         new AdminCommand(this, game, menus, presets).register();
         new StatsCommand(this, menus).register();
+        new TopCommand(this, game).register();
         game.enable();
         leaderboards.start();
         getLogger().info("배틀로얄 플러그인이 활성화되었습니다.");

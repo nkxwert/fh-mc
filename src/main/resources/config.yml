@@ -101,6 +101,15 @@ rules:
   attack-speed: 4.0
   # 화로·용광로·훈연기 제련 속도 배율(0.5~200). 2 = 두 배 빠르게, 200 = 거의 즉시(1틱)
   furnace-speed: 1.0
+  # /top (별칭 /위로): 동굴에서 바로 위 지상으로 올라가기
+  top:
+    enabled: true
+    # true면 킬타임에도 사용 가능(false면 광물 시간에만)
+    kill-phase: false
+    # 다시 쓰기까지의 시간(초)
+    cooldown-seconds: 30
+    # 한 판에 한 사람이 쓸 수 있는 횟수(0 = 무제한)
+    max-uses: 0
   # 랜덤 이벤트 평균 간격(실제로는 ±25% 범위에서 무작위)
   random-event-seconds: 180
 

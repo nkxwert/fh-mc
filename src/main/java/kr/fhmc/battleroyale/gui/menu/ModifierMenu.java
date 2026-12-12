@@ -62,6 +62,15 @@ public final class ModifierMenu extends Menu {
                 List.of("'랜덤 이벤트' 규칙이 켜져 있을 때", "킬타임 중 이벤트가 일어나는 평균 간격(±25%)"),
                 EVENT_INTERVAL, s::randomEventSeconds, v -> s.setRandomEventSeconds((int) v), null);
 
+        set(35, ItemBuilder.of(Material.LADDER).name("<gold>/top 설정")
+                .lore("사용: " + (s.topEnabled() ? "<green>켜짐" : "<red>꺼짐"),
+                        "단계: <white>" + (s.topInKill() ? "광물 시간 + 킬타임" : "광물 시간만"),
+                        "쿨다운: <white>" + (s.topCooldown() == 0 ? "없음" : s.topCooldown() + "초")
+                                + "</white> · 판당: <white>" + (s.topMaxUses() == 0 ? "무제한" : s.topMaxUses() + "회"),
+                        "", "<white>클릭</white>: 열기").build(), click -> {
+            playClick();
+            menus.open(new TopMenu(menus, viewer));
+        });
         backButton(36, () -> new MainMenu(menus, viewer));
     }
 }

@@ -29,6 +29,7 @@ ONLINE_MODE=false ./scripts/run-server.sh   # 정품 인증 끄기(한 PC에서 
 |---|---|---|
 | `/br` 또는 `/br 메뉴` | 관리자 GUI | 관리자 |
 | `/br ?` | 관리 명령어 도움말 | 관리자 |
+| `/top` 또는 `/위로` | 동굴에서 바로 위 지상으로 (특수 규칙 → /top 설정) | 생존자 |
 | `/br 시작` · `일시정지` · `재개` · `건너뛰기` · `종료` | 게임 제어 | `battleroyale.admin.control` |
 | `/br 상태` | 현재 게임 상태 | 관리자 |
 | `/br 로비설정` | 지금 위치를 로비로 | `battleroyale.admin.settings` |

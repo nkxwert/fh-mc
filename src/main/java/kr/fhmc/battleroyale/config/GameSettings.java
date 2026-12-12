@@ -83,6 +83,10 @@ public final class GameSettings {
     private double attackSpeed;
     private double furnaceSpeed;
     private int randomEventSeconds;
+    private boolean topEnabled;
+    private boolean topInKill;
+    private int topCooldown;
+    private int topMaxUses;
     private int kdMinGames;
     private int leaderboardRefreshSeconds;
 
@@ -152,6 +156,10 @@ public final class GameSettings {
         attackSpeed = clamp(c.getDouble("rules.attack-speed", 4.0), 0.5, 1024);
         furnaceSpeed = clamp(c.getDouble("rules.furnace-speed", 1.0), 0.5, 200);
         randomEventSeconds = clamp(c.getInt("rules.random-event-seconds", 180), 30, 1800);
+        topEnabled = c.getBoolean("rules.top.enabled", true);
+        topInKill = c.getBoolean("rules.top.kill-phase", false);
+        topCooldown = clamp(c.getInt("rules.top.cooldown-seconds", 30), 0, 600);
+        topMaxUses = clamp(c.getInt("rules.top.max-uses", 0), 0, 99);
         kdMinGames = clamp(c.getInt("stats.kd-min-games", 5), 1, 1000);
         leaderboardRefreshSeconds = clamp(c.getInt("stats.leaderboard-refresh-seconds", 300), 30, 3600);
         supply.load();
@@ -420,6 +428,27 @@ public final class GameSettings {
         put("rules.random-event-seconds", randomEventSeconds);
     }
 
+    public void setTopEnabled(boolean value) {
+        topEnabled = value;
+        put("rules.top.enabled", value);
+    }
+
+    public void setTopInKill(boolean value) {
+        topInKill = value;
+        put("rules.top.kill-phase", value);
+    }
+
+    public void setTopCooldown(int value) {
+        topCooldown = clamp(value, 0, 600);
+        put("rules.top.cooldown-seconds", topCooldown);
+    }
+
+    /** 0이면 무제한 */
+    public void setTopMaxUses(int value) {
+        topMaxUses = clamp(value, 0, 99);
+        put("rules.top.max-uses", topMaxUses);
+    }
+
     // ───────────────────────── 계산된 값 ─────────────────────────
 
     /** 로비 월드. 설정값이 없거나 잘못되면 서버 기본 월드를 씁니다. */
@@ -507,6 +536,10 @@ public final class GameSettings {
     public Set<String> enabledModifiers() { return Set.copyOf(enabledModifiers); }
     public boolean isModifierEnabled(String id) { return enabledModifiers.contains(id); }
     public double attackSpeed() { return attackSpeed; }
+    public boolean topEnabled() { return topEnabled; }
+    public boolean topInKill() { return topInKill; }
+    public int topCooldown() { return topCooldown; }
+    public int topMaxUses() { return topMaxUses; }
     public double furnaceSpeed() { return furnaceSpeed; }
     public int randomEventSeconds() { return randomEventSeconds; }
     /** K/D 순위에 오르기 위한 최소 판 수 */
