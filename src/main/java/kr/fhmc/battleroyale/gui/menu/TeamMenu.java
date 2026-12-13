@@ -18,7 +18,7 @@ import java.util.List;
 public final class TeamMenu extends Menu {
 
     static final NumberSpec COUNT = NumberSpec.integer(2, GameSettings.MAX_TEAMS, 1, 4);
-    static final NumberSpec SIZE = NumberSpec.integer(1, 50, 1, 5);
+    static final NumberSpec SIZE = NumberSpec.integer(1, 1000, 1, 5);
 
     public TeamMenu(MenuManager menus, Player viewer) {
         super(menus, viewer);

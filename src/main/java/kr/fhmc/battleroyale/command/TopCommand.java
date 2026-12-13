@@ -61,8 +61,12 @@ public final class TopCommand {
         RoundConfig round = game.round();
         Participant part = game.participant(player.getUniqueId());
         if (round == null || !game.state().isRunning() || part == null || !part.alive()
-                || game.worlds().current() == null || !Worlds.same(player.getWorld(), game.worlds().current())) {
+                || !game.worlds().isGameWorld(player.getWorld())) {
             Messages.send(player, "<red>게임 중인 생존자만 쓸 수 있습니다.");
+            return;
+        }
+        if (player.getWorld().getEnvironment() == org.bukkit.World.Environment.NETHER) {
+            Messages.send(player, "<red>지옥에서는 /top 을 쓸 수 없습니다.");
             return;
         }
         if (!round.topEnabled()) {

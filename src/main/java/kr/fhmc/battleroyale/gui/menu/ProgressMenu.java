@@ -16,13 +16,13 @@ import java.util.List;
 /** 2. 진행 설정: 단계별 시간, 최소 인원, 자기장 */
 public final class ProgressMenu extends Menu {
 
-    static final NumberSpec PREP = NumberSpec.seconds(10, 7200, 30, 300);
-    static final NumberSpec KILL = NumberSpec.seconds(10, 14400, 60, 300);
-    static final NumberSpec END = NumberSpec.seconds(0, 120, 1, 5);
-    static final NumberSpec RECONNECT = NumberSpec.seconds(0, 1800, 10, 60);
-    static final NumberSpec MIN_PLAYERS = NumberSpec.integer(1, 100, 1, 5);
-    static final NumberSpec BORDER_START = NumberSpec.integer(0, 20000, 50, 500);
-    static final NumberSpec RETURN = NumberSpec.seconds(0, 60, 1, 5);
+    static final NumberSpec PREP = NumberSpec.seconds(10, 86400, 30, 300);
+    static final NumberSpec KILL = NumberSpec.seconds(10, 86400, 60, 300);
+    static final NumberSpec END = NumberSpec.seconds(0, 3600, 1, 5);
+    static final NumberSpec RECONNECT = NumberSpec.seconds(0, 86400, 10, 60);
+    static final NumberSpec MIN_PLAYERS = NumberSpec.integer(1, 1000, 1, 5);
+    static final NumberSpec BORDER_START = NumberSpec.integer(0, 60000, 50, 500);
+    static final NumberSpec RETURN = NumberSpec.seconds(0, 600, 1, 5);
 
     public ProgressMenu(MenuManager menus, Player viewer) {
         super(menus, viewer);

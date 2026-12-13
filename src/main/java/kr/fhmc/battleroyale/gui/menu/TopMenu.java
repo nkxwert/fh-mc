@@ -13,8 +13,8 @@ import java.util.List;
 /** 특수 규칙 → /top 설정 */
 public final class TopMenu extends Menu {
 
-    static final NumberSpec COOLDOWN = NumberSpec.seconds(0, 600, 5, 30);
-    static final NumberSpec MAX_USES = NumberSpec.integer(0, 99, 1, 5);
+    static final NumberSpec COOLDOWN = NumberSpec.seconds(0, 86400, 5, 30);
+    static final NumberSpec MAX_USES = NumberSpec.integer(0, 9999, 1, 5);
 
     public TopMenu(MenuManager menus, Player viewer) {
         super(menus, viewer);

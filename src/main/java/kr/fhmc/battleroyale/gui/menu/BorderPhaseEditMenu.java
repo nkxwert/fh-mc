@@ -16,9 +16,9 @@ import java.util.function.UnaryOperator;
 /** 자기장 단계 하나 편집: 대기 시간, 목표 크기, 축소 시간(또는 속도), 삭제 */
 public final class BorderPhaseEditMenu extends Menu {
 
-    static final NumberSpec WAIT = NumberSpec.seconds(0, 3600, 10, 60);
-    static final NumberSpec TARGET = NumberSpec.integer(1, 20000, 10, 100);
-    static final NumberSpec SHRINK = NumberSpec.seconds(0, 3600, 10, 60);
+    static final NumberSpec WAIT = NumberSpec.seconds(0, 86400, 10, 60);
+    static final NumberSpec TARGET = NumberSpec.integer(1, 60000, 10, 100);
+    static final NumberSpec SHRINK = NumberSpec.seconds(0, 86400, 10, 60);
     static final NumberSpec SPEED = NumberSpec.decimal(0.1, 100, 0.5, 5, 2);
 
     private final int index;

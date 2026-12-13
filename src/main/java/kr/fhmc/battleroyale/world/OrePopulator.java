@@ -65,7 +65,9 @@ public final class OrePopulator extends BlockPopulator {
         List<int[]> ores = new ArrayList<>();
         for (int x = baseX; x < baseX + 16; x++) {
             for (int z = baseZ; z < baseZ + 16; z++) {
-                for (int y = info.getMinHeight(); y < info.getMaxHeight(); y++) {
+                // 가장 높은 고체 블록 위(공기)는 광물이 없으므로 훑지 않습니다.
+                int top = Math.min(info.getMaxHeight(), region.getHighestBlockYAt(x, z) + 1);
+                for (int y = info.getMinHeight(); y < top; y++) {
                     if (VARIANTS.containsKey(region.getType(x, y, z))) {
                         ores.add(new int[]{x, y, z});
                     }

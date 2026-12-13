@@ -31,6 +31,7 @@ class OrePopulatorTest {
                 new Class<?>[]{LimitedRegion.class}, (proxy, m, a) -> switch (m.getName()) {
                     case "getType" -> blocks.getOrDefault(key((int) a[0], (int) a[1], (int) a[2]), Material.STONE);
                     case "setType" -> blocks.put(key((int) a[0], (int) a[1], (int) a[2]), (Material) a[3]);
+                    case "getHighestBlockYAt" -> MAX_Y - 1;
                     case "isInRegion" -> a.length == 3 && (int) a[0] >= -16 && (int) a[0] < 32 && (int) a[2] >= -16 && (int) a[2] < 32;
                     default -> throw new UnsupportedOperationException(m.getName());
                 });

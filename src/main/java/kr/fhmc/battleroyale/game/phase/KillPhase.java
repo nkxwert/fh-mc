@@ -81,13 +81,15 @@ public final class KillPhase extends GamePhase {
 
     /** 자기장 밖에 있는 생존자: 경고 알림과 기본 피해 */
     private void warnOutsideBorder() {
-        WorldBorder worldBorder = world.getWorldBorder();
         boolean alert = game.round().borderOutsideAlert();
         double baseDamage = game.round().borderBaseDamage();
         for (Participant part : game.participants()) {
             Player player = Bukkit.getPlayer(part.id());
-            if (player == null || !part.alive() || !Worlds.same(player.getWorld(), world)
-                    || worldBorder.isInside(player.getLocation())) {
+            if (player == null || !part.alive() || !game.worlds().isGameWorld(player.getWorld())) {
+                continue;
+            }
+            WorldBorder worldBorder = player.getWorld().getWorldBorder(); // 지옥이면 지옥 자기장
+            if (worldBorder.isInside(player.getLocation())) {
                 continue;
             }
             if (alert) {

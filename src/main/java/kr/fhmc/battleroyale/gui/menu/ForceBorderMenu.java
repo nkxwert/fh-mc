@@ -14,8 +14,8 @@ import java.util.List;
 /** 자기장 강제 축소: 목표 크기와 걸리는 시간을 정하고 실행 */
 public final class ForceBorderMenu extends Menu {
 
-    static final NumberSpec TARGET = NumberSpec.integer(10, 10000, 10, 100);
-    static final NumberSpec SECONDS = NumberSpec.seconds(0, 600, 5, 30);
+    static final NumberSpec TARGET = NumberSpec.integer(1, 60000, 10, 100);
+    static final NumberSpec SECONDS = NumberSpec.seconds(0, 86400, 5, 30);
 
     private double target = -1;
     private double seconds = 30;

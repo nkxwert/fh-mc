@@ -35,6 +35,8 @@ map:
   size: 1000
   # 광물 배율. 1.0 = 바닐라, 2.0 = 약 두 배, 0.5 = 약 절반
   ore-multiplier: 1.0
+  # true면 판마다 전용 지옥을 만들고 포탈로 오갈 수 있습니다(자기장은 지상의 1/8).
+  nether: false
   # 시간대: day(낮 고정), noon(정오 고정), night(밤 고정), cycle(흐름)
   time: day
   # 날씨: clear(맑음 고정), rain(비 고정), thunder(뇌우 고정), cycle(자연 변화)

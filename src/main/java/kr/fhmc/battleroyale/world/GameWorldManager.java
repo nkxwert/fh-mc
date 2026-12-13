@@ -27,6 +27,8 @@ public final class GameWorldManager {
 
     private final Plugin plugin;
     private World current;
+    /** 지옥 허용일 때만 있는 그 판 전용 지옥 */
+    private World nether;
 
     public GameWorldManager(Plugin plugin) {
         this.plugin = plugin;
@@ -36,8 +38,38 @@ public final class GameWorldManager {
         return current;
     }
 
+    public World nether() {
+        return nether;
+    }
+
+    /** 게임 월드(지상 또는 그 판의 지옥)인지 */
     public boolean isGameWorld(World world) {
-        return current != null && Worlds.same(world, current);
+        return world != null && ((current != null && Worlds.same(world, current))
+                || (nether != null && Worlds.same(world, nether)));
+    }
+
+    /** 지상 월드 상태를 지옥에 맞춥니다(매초): 자기장은 1/8 크기, 주요 게임룰은 같게. */
+    public void syncNether() {
+        if (current == null || nether == null) {
+            return;
+        }
+        for (var rule : List.of(GameRules.PVP, GameRules.FALL_DAMAGE, GameRules.NATURAL_HEALTH_REGENERATION, GameRules.KEEP_INVENTORY)) {
+            Boolean value = current.getGameRuleValue(rule);
+            if (value != null && !value.equals(nether.getGameRuleValue(rule))) {
+                nether.setGameRule(rule, value);
+            }
+        }
+        WorldBorder from = current.getWorldBorder();
+        WorldBorder to = nether.getWorldBorder();
+        to.setCenter(from.getCenter().getX() / 8, from.getCenter().getZ() / 8);
+        double target = Math.max(1, from.getSize() / 8);
+        if (Math.abs(to.getSize() - target) > 0.01) {
+            to.changeSize(target, 20); // 1초 동안 부드럽게
+        }
+        to.setDamageAmount(from.getDamageAmount());
+        to.setDamageBuffer(from.getDamageBuffer());
+        to.setWarningDistance(from.getWarningDistance());
+        to.setWarningTimeTicks(from.getWarningTimeTicks());
     }
 
     /** 설정대로 새 게임 월드를 만듭니다. (메인 스레드에서 호출, 수 초 걸릴 수 있음) */
@@ -66,7 +98,7 @@ public final class GameWorldManager {
         world.setGameRule(GameRules.SHOW_ADVANCEMENT_MESSAGES, false);
         world.setGameRule(GameRules.SHOW_DEATH_MESSAGES, false); // 사망 메시지는 플러그인이 직접 출력
         world.setGameRule(GameRules.LOCATOR_BAR, false);         // 위치 표시 막대로 적 위치가 드러나지 않게
-        world.setGameRule(GameRules.ALLOW_ENTERING_NETHER_USING_PORTALS, false);
+        world.setGameRule(GameRules.ALLOW_ENTERING_NETHER_USING_PORTALS, settings.allowNether());
         world.setGameRule(GameRules.SPECTATORS_GENERATE_CHUNKS, false);
         settings.timeMode().apply(world);
         settings.weatherMode().apply(world);
@@ -81,6 +113,25 @@ public final class GameWorldManager {
 
         plugin.getLogger().info("게임 월드 생성 완료: " + name + " (시드 " + seed + ")");
         current = world;
+        nether = null;
+        if (settings.allowNether()) {
+            nether = new WorldCreator(name + "_nether").seed(seed).environment(World.Environment.NETHER).createWorld();
+            if (nether == null) {
+                plugin.getLogger().warning("지옥을 만들지 못했습니다. 이번 판은 지옥 없이 진행합니다.");
+                world.setGameRule(GameRules.ALLOW_ENTERING_NETHER_USING_PORTALS, false);
+            } else {
+                nether.setAutoSave(false);
+                nether.setDifficulty(settings.difficulty());
+                nether.setGameRule(GameRules.IMMEDIATE_RESPAWN, true);
+                nether.setGameRule(GameRules.SHOW_ADVANCEMENT_MESSAGES, false);
+                nether.setGameRule(GameRules.SHOW_DEATH_MESSAGES, false);
+                nether.setGameRule(GameRules.LOCATOR_BAR, false);
+                nether.setGameRule(GameRules.SPECTATORS_GENERATE_CHUNKS, false);
+                nether.getWorldBorder().setSize(Math.max(1, settings.mapSize() / 8.0));
+                syncNether();
+                plugin.getLogger().info("게임 지옥 생성 완료: " + nether.getName());
+            }
+        }
         return world;
     }
 
@@ -90,10 +141,20 @@ public final class GameWorldManager {
      */
     public void deleteCurrent() {
         World world = current;
+        World hell = nether;
         current = null;
-        if (world == null) {
-            return;
+        nether = null;
+        if (hell != null) {
+            unloadAndDelete(hell);
         }
+        if (world != null) {
+            unloadAndDelete(world);
+        }
+    }
+
+    private void unloadAndDelete(World world) {
+        // 혹시 남아 있는 사람은 기본 월드로 내보냅니다.
+        world.getPlayers().forEach(p -> p.teleport(Bukkit.getWorlds().getFirst().getSpawnLocation()));
         Path path = world.getWorldPath();
         String name = world.getName();
         if (!Bukkit.unloadWorld(world, false)) {

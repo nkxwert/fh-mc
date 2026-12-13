@@ -156,6 +156,7 @@ public final class GameManager {
         }
         if (state().isRunning()) {
             checkOutsideGameWorld();
+            worlds.syncNether();
         }
         sidebar.update();
         bossBar.update();
@@ -685,7 +686,7 @@ public final class GameManager {
             if (player == null || !part.alive() || player.isDead()) {
                 continue;
             }
-            if (Worlds.same(player.getWorld(), world)) {
+            if (worlds.isGameWorld(player.getWorld())) {
                 lastGameLocations.put(part.id(), player.getLocation());
                 outsideSeconds.remove(part.id());
                 continue;
@@ -701,7 +702,7 @@ public final class GameManager {
             if (seconds >= limit) {
                 outsideSeconds.remove(part.id());
                 Location back = lastGameLocations.get(part.id());
-                player.teleport(back != null && Worlds.same(back.getWorld(), world) ? back : spectatorSpawn());
+                player.teleport(back != null && worlds.isGameWorld(back.getWorld()) ? back : spectatorSpawn());
                 Messages.send(player, "<green>게임 월드로 돌아왔습니다.");
                 plugin.getLogger().info(player.getName() + "님이 게임 월드 밖에 있어 원래 자리로 되돌렸습니다.");
             }

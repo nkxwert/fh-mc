@@ -18,9 +18,9 @@ import java.util.List;
 /** 3. 맵 설정: 시드, 크기, 광물 배율, 시간대, 날씨, 난이도, 스폰 간격 */
 public final class MapMenu extends Menu {
 
-    static final NumberSpec MAP_SIZE = NumberSpec.integer(100, 20000, 50, 500);
-    static final NumberSpec ORE = NumberSpec.decimal(0, 10, 0.25, 1, 2);
-    static final NumberSpec SPAWN_DISTANCE = NumberSpec.integer(0, 5000, 10, 50);
+    static final NumberSpec MAP_SIZE = NumberSpec.integer(100, 60000, 50, 500);
+    static final NumberSpec ORE = NumberSpec.decimal(0, 100, 0.25, 1, 2);
+    static final NumberSpec SPAWN_DISTANCE = NumberSpec.integer(0, 30000, 10, 50);
 
     public MapMenu(MenuManager menus, Player viewer) {
         super(menus, viewer);
@@ -53,6 +53,9 @@ public final class MapMenu extends Menu {
                 s::difficulty, s::setDifficulty, MapMenu::difficultyName);
         numberButton(16, Material.COMPASS, "스폰 최소 거리", List.of("랜덤 TP 때 참가자끼리 떨어지는 최소 거리", "자리가 부족하면 자동으로 조금씩 줄입니다."),
                 SPAWN_DISTANCE, s::spawnMinDistance, v -> s.setSpawnMinDistance((int) v), v -> (int) v + "블록");
+        toggleButton(19, Material.NETHERRACK, "지옥 허용", List.of("켜면 판마다 전용 지옥을 만들고 포탈로 오갈 수 있습니다.",
+                        "지옥 자기장은 지상의 1/8 크기로 함께 줄어듭니다.", "<dark_gray>게임 시작이 몇 초 늦어질 수 있습니다."),
+                s::allowNether, s::setAllowNether);
 
         backButton(27, () -> new MainMenu(menus, viewer));
     }
