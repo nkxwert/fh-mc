@@ -105,8 +105,8 @@ rules:
   attack-speed: 4.0
   # 화로·용광로·훈연기 제련 속도 배율(0.5~200). 2 = 두 배 빠르게, 200 = 거의 즉시(1틱)
   furnace-speed: 1.0
-  # '창 스왑 허용' 규칙을 창으로 바꿀 때만 적용
-  spear-swap-only: false
+  # 무기 스왑: 바꾼 직후 쿨다운 없이 공격. off(바닐라) / spear(창만) / all(모든 무기)
+  swap-mode: off
   # /top (별칭 /위로): 동굴에서 바로 위 지상으로 올라가기
   top:
     enabled: true

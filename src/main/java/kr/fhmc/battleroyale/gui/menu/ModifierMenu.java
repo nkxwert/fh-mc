@@ -1,6 +1,7 @@
 package kr.fhmc.battleroyale.gui.menu;
 
 import kr.fhmc.battleroyale.config.GameSettings;
+import kr.fhmc.battleroyale.config.SwapMode;
 import kr.fhmc.battleroyale.gui.ItemBuilder;
 import kr.fhmc.battleroyale.gui.Menu;
 import kr.fhmc.battleroyale.gui.MenuManager;
@@ -62,9 +63,9 @@ public final class ModifierMenu extends Menu {
                 List.of("'랜덤 이벤트' 규칙이 켜져 있을 때", "킬타임 중 이벤트가 일어나는 평균 간격(±25%)"),
                 EVENT_INTERVAL, s::randomEventSeconds, v -> s.setRandomEventSeconds((int) v), null);
 
-        toggleButton(34, Material.IRON_SPEAR, "창 스왑: 창에만", List.of("켜면 '창 스왑 허용' 규칙이", "창으로 바꿀 때만 적용됩니다.",
-                        "<dark_gray>끄면 모든 무기 바꾸기에 적용"),
-                s::spearSwapOnly, s::setSpearSwapOnly);
+        cycleButton(34, Material.IRON_SPEAR, "무기 스왑", List.of("무기를 바꾼 직후 쿨다운 없이 풀 대미지로 칠 수 있는지",
+                        "<dark_gray>26.2부터 바닐라는 바꾼 직후 공격이 약해집니다(창 스왑 막힘)."),
+                SwapMode.values(), s::swapMode, s::setSwapMode, SwapMode::displayName);
         set(35, ItemBuilder.of(Material.LADDER).name("<gold>/top 설정")
                 .lore("사용: " + (s.topEnabled() ? "<green>켜짐" : "<red>꺼짐"),
                         "단계: <white>" + (s.topInKill() ? "광물 시간 + 킬타임" : "광물 시간만"),

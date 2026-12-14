@@ -34,7 +34,6 @@ public final class ModifierManager {
         register(new GoldenHeadModifier());
         register(new NoFallModifier());
         register(new SpeedModifier());
-        register(new SpearSwapModifier());
         register(new RandomEventsModifier());
     }
 

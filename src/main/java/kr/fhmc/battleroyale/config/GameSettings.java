@@ -53,7 +53,7 @@ public final class GameSettings {
     private double oreMultiplier;
     private boolean allowNether;
     private double oreDropMultiplier;
-    private boolean spearSwapOnly;
+    private SwapMode swapMode;
     private TimeMode timeMode;
     private WeatherMode weatherMode;
     private Difficulty difficulty;
@@ -133,7 +133,10 @@ public final class GameSettings {
         oreMultiplier = clamp(c.getDouble("map.ore-multiplier", 1.0), 0.0, 100.0);
         allowNether = c.getBoolean("map.nether", false);
         oreDropMultiplier = clamp(c.getDouble("map.ore-drop-multiplier", 1.0), 1.0, 100.0);
-        spearSwapOnly = c.getBoolean("rules.spear-swap-only", false);
+        // 0.2.1 이전: 특수 규칙 spear_swap + spear-swap-only 를 하나로 합침
+        SwapMode legacy = c.getStringList("rules.modifiers").contains("spear_swap")
+                ? (c.getBoolean("rules.spear-swap-only", false) ? SwapMode.SPEAR : SwapMode.ALL) : SwapMode.OFF;
+        swapMode = SwapMode.parse(c.getString("rules.swap-mode", legacy.name()), legacy);
         timeMode = parseEnum(TimeMode.class, c.getString("map.time"), TimeMode.DAY);
         weatherMode = parseEnum(WeatherMode.class, c.getString("map.weather"), WeatherMode.CLEAR);
         difficulty = parseEnum(Difficulty.class, c.getString("map.difficulty"), Difficulty.NORMAL);
@@ -300,9 +303,9 @@ public final class GameSettings {
         put("map.ore-drop-multiplier", oreDropMultiplier);
     }
 
-    public void setSpearSwapOnly(boolean value) {
-        spearSwapOnly = value;
-        put("rules.spear-swap-only", value);
+    public void setSwapMode(SwapMode value) {
+        swapMode = value;
+        put("rules.swap-mode", value.name().toLowerCase());
     }
 
     /** 로비 위치를 지우면 로비 월드의 스폰을 씁니다. */
@@ -541,7 +544,7 @@ public final class GameSettings {
     public double oreMultiplier() { return oreMultiplier; }
     public boolean allowNether() { return allowNether; }
     public double oreDropMultiplier() { return oreDropMultiplier; }
-    public boolean spearSwapOnly() { return spearSwapOnly; }
+    public SwapMode swapMode() { return swapMode; }
     public boolean hasLobbyLocation() { return lobbyLocation != null; }
     public TimeMode timeMode() { return timeMode; }
     public WeatherMode weatherMode() { return weatherMode; }

@@ -14,6 +14,7 @@ import kr.fhmc.battleroyale.listener.ChatListener;
 import kr.fhmc.battleroyale.listener.CombatListener;
 import kr.fhmc.battleroyale.listener.FreezeListener;
 import kr.fhmc.battleroyale.listener.RulesListener;
+import kr.fhmc.battleroyale.listener.SwapListener;
 import kr.fhmc.battleroyale.listener.LobbyProtectionListener;
 import kr.fhmc.battleroyale.listener.PlayerConnectionListener;
 import kr.fhmc.battleroyale.util.Items;
@@ -54,6 +55,7 @@ public final class BattleRoyalePlugin extends JavaPlugin {
         pm.registerEvents(new CombatListener(game), this);
         pm.registerEvents(new ChatListener(game), this);
         pm.registerEvents(new RulesListener(game), this);
+        pm.registerEvents(new SwapListener(game, this), this);
         pm.registerEvents(new FreezeListener(game), this);
         pm.registerEvents(new LobbyProtectionListener(settings, menus), this);
         pm.registerEvents(new MenuListener(), this);
