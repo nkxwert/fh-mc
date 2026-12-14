@@ -12,6 +12,7 @@ import org.bukkit.event.EventPriority;
 import org.bukkit.event.player.PlayerItemHeldEvent;
 import org.bukkit.event.player.PlayerSwapHandItemsEvent;
 import org.bukkit.inventory.EquipmentSlotGroup;
+import org.bukkit.inventory.ItemStack;
 import org.bukkit.scheduler.BukkitTask;
 
 import java.util.HashMap;
@@ -53,12 +54,25 @@ public final class SpearSwapModifier extends Modifier {
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void onHeld(PlayerItemHeldEvent event) {
-        boost(event.getPlayer());
+        if (allowed(event.getPlayer().getInventory().getItem(event.getNewSlot()))) {
+            boost(event.getPlayer());
+        }
     }
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void onSwapHands(PlayerSwapHandItemsEvent event) {
-        boost(event.getPlayer());
+        if (allowed(event.getMainHandItem())) {
+            boost(event.getPlayer());
+        }
+    }
+
+    /** "창에만" 설정이면 바꿔 든 아이템이 창일 때만 */
+    private boolean allowed(ItemStack item) {
+        var round = game.round();
+        if (round == null || !round.spearSwapOnly()) {
+            return true;
+        }
+        return item != null && item.getType().name().endsWith("_SPEAR");
     }
 
     private void boost(Player player) {

@@ -62,6 +62,9 @@ public final class ModifierMenu extends Menu {
                 List.of("'랜덤 이벤트' 규칙이 켜져 있을 때", "킬타임 중 이벤트가 일어나는 평균 간격(±25%)"),
                 EVENT_INTERVAL, s::randomEventSeconds, v -> s.setRandomEventSeconds((int) v), null);
 
+        toggleButton(34, Material.IRON_SPEAR, "창 스왑: 창에만", List.of("켜면 '창 스왑 허용' 규칙이", "창으로 바꿀 때만 적용됩니다.",
+                        "<dark_gray>끄면 모든 무기 바꾸기에 적용"),
+                s::spearSwapOnly, s::setSpearSwapOnly);
         set(35, ItemBuilder.of(Material.LADDER).name("<gold>/top 설정")
                 .lore("사용: " + (s.topEnabled() ? "<green>켜짐" : "<red>꺼짐"),
                         "단계: <white>" + (s.topInKill() ? "광물 시간 + 킬타임" : "광물 시간만"),

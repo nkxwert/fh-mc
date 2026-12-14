@@ -52,6 +52,8 @@ public final class GameSettings {
     private int mapSize;
     private double oreMultiplier;
     private boolean allowNether;
+    private double oreDropMultiplier;
+    private boolean spearSwapOnly;
     private TimeMode timeMode;
     private WeatherMode weatherMode;
     private Difficulty difficulty;
@@ -130,6 +132,8 @@ public final class GameSettings {
         mapSize = clamp(c.getInt("map.size", 1000), 100, 60000);
         oreMultiplier = clamp(c.getDouble("map.ore-multiplier", 1.0), 0.0, 100.0);
         allowNether = c.getBoolean("map.nether", false);
+        oreDropMultiplier = clamp(c.getDouble("map.ore-drop-multiplier", 1.0), 1.0, 100.0);
+        spearSwapOnly = c.getBoolean("rules.spear-swap-only", false);
         timeMode = parseEnum(TimeMode.class, c.getString("map.time"), TimeMode.DAY);
         weatherMode = parseEnum(WeatherMode.class, c.getString("map.weather"), WeatherMode.CLEAR);
         difficulty = parseEnum(Difficulty.class, c.getString("map.difficulty"), Difficulty.NORMAL);
@@ -289,6 +293,22 @@ public final class GameSettings {
     public void setMapSize(int value) {
         mapSize = clamp(value, 100, 60000);
         put("map.size", mapSize);
+    }
+
+    public void setOreDropMultiplier(double value) {
+        oreDropMultiplier = clamp(value, 1.0, 100.0);
+        put("map.ore-drop-multiplier", oreDropMultiplier);
+    }
+
+    public void setSpearSwapOnly(boolean value) {
+        spearSwapOnly = value;
+        put("rules.spear-swap-only", value);
+    }
+
+    /** 로비 위치를 지우면 로비 월드의 스폰을 씁니다. */
+    public void clearLobbyLocation() {
+        this.lobbyLocation = null;
+        put("lobby.location", null);
     }
 
     public void setAllowNether(boolean value) {
@@ -520,6 +540,9 @@ public final class GameSettings {
     public int mapSize() { return mapSize; }
     public double oreMultiplier() { return oreMultiplier; }
     public boolean allowNether() { return allowNether; }
+    public double oreDropMultiplier() { return oreDropMultiplier; }
+    public boolean spearSwapOnly() { return spearSwapOnly; }
+    public boolean hasLobbyLocation() { return lobbyLocation != null; }
     public TimeMode timeMode() { return timeMode; }
     public WeatherMode weatherMode() { return weatherMode; }
     public Difficulty difficulty() { return difficulty; }

@@ -16,7 +16,8 @@ public record RoundConfig(int prepSeconds, int killSeconds, int endSeconds, int 
                           double borderBaseDamage, int borderWarningDistance, int borderWarningSeconds, boolean borderOutsideAlert,
                           TeamMode teamMode, boolean teamChat, boolean friendlyFire,
                           Set<String> modifiers, double attackSpeed, double furnaceSpeed, int randomEventSeconds,
-                          boolean topEnabled, boolean topInKill, int topCooldown, int topMaxUses) {
+                          boolean topEnabled, boolean topInKill, int topCooldown, int topMaxUses,
+                          double oreDropMultiplier, boolean spearSwapOnly) {
 
     public RoundConfig {
         borderPhases = List.copyOf(borderPhases);
@@ -29,7 +30,8 @@ public record RoundConfig(int prepSeconds, int killSeconds, int endSeconds, int 
                 s.borderBaseDamage(), s.borderWarningDistance(), s.borderWarningSeconds(), s.borderOutsideAlert(),
                 s.teamMode(), s.teamChat(), s.friendlyFire(),
                 s.enabledModifiers(), s.attackSpeed(), s.furnaceSpeed(), s.randomEventSeconds(),
-                s.topEnabled(), s.topInKill(), s.topCooldown(), s.topMaxUses());
+                s.topEnabled(), s.topInKill(), s.topCooldown(), s.topMaxUses(),
+                s.oreDropMultiplier(), s.spearSwapOnly());
     }
 
     public boolean isTeamGame() {

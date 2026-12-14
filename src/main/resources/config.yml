@@ -37,6 +37,8 @@ map:
   ore-multiplier: 1.0
   # true면 판마다 전용 지옥을 만들고 포탈로 오갈 수 있습니다(자기장은 지상의 1/8).
   nether: false
+  # 광석 하나를 캘 때 나오는 개수 배율(1 = 바닐라). ore-multiplier는 광석 수입니다.
+  ore-drop-multiplier: 1.0
   # 시간대: day(낮 고정), noon(정오 고정), night(밤 고정), cycle(흐름)
   time: day
   # 날씨: clear(맑음 고정), rain(비 고정), thunder(뇌우 고정), cycle(자연 변화)
@@ -103,6 +105,8 @@ rules:
   attack-speed: 4.0
   # 화로·용광로·훈연기 제련 속도 배율(0.5~200). 2 = 두 배 빠르게, 200 = 거의 즉시(1틱)
   furnace-speed: 1.0
+  # '창 스왑 허용' 규칙을 창으로 바꿀 때만 적용
+  spear-swap-only: false
   # /top (별칭 /위로): 동굴에서 바로 위 지상으로 올라가기
   top:
     enabled: true
