@@ -32,6 +32,8 @@ public final class RecipeMenu extends Menu {
     private Draft draft;
     private ItemStack selected;
     private boolean saving;
+    private boolean abilityList;
+    private AbilityDraft ability;
 
     public RecipeMenu(MenuManager menus, Player viewer) {
         super(menus, viewer);
@@ -62,11 +64,11 @@ public final class RecipeMenu extends Menu {
             if (event.getRawSlot() == 53) viewer.closeInventory();
             return;
         }
-        if (draft != null && event.getClickedInventory() != null && !isTopSlot(event)
+        if (draft != null && !abilityList && event.getClickedInventory() != null && !isTopSlot(event)
                 && event.getClick() == ClickType.LEFT) {
             ItemStack item = event.getCurrentItem();
-            if (Items.isAdminStar(item)) {
-                viewer.sendMessage(text("관리자 전용 아이템은 복사할 수 없습니다.", RED));
+            if (Items.isAdminStar(item) || crafting.marked(item)) {
+                viewer.sendMessage(text("관리자 및 능력 아이템은 복사할 수 없습니다. 원본 조합법에서 편집하세요.", RED));
                 return;
             }
             if (item != null && !item.getType().isAir()) {
@@ -99,6 +101,9 @@ public final class RecipeMenu extends Menu {
             set(22, ItemBuilder.of(Crafting.result(target)).name(text(target.name(), GOLD)).build());
             button(30, Material.RED_CONCRETE, "영구 삭제 확인", () -> save(y -> y.set(target.id(), null)));
             button(32, Material.LIME_CONCRETE, "취소", () -> deleting = null);
+        } else if (draft != null && abilityList) {
+            if (ability == null) abilities(draft);
+            else abilityEditor(draft, ability);
         } else if (draft != null) {
             edit(draft);
         } else {
@@ -210,6 +215,8 @@ public final class RecipeMenu extends Menu {
                 return null;
             }, this);
         }, "예: sharpness 2", "레벨 0으로 제거");
+        button(42, Material.NETHER_STAR, "특수 능력 " + d.abilities.size() + "/" + Ability.MAX,
+                () -> abilityList = true, "조건 · 효과 · 확률 · 세기 · 지속 시간 · 쿨타임");
         button(45, Material.ARROW, "저장하지 않고 돌아가기", () -> { draft = null; selected = null; });
         button(49, Material.LIME_CONCRETE, "저장 및 적용", () -> {
             if (d.out == null || d.name.isBlank() || Formula.counts(d.grid).isEmpty()) {
@@ -218,6 +225,79 @@ public final class RecipeMenu extends Menu {
             }
             save(d::write);
         });
+    }
+
+    private void abilities(Draft d) {
+        for (int i = 0; i < d.abilities.size(); i++) {
+            int index = i;
+            Ability rule = d.abilities.get(i);
+            button(19 + i * 2, Material.ENCHANTED_BOOK, (i + 1) + ". " + rule.effect().label,
+                    () -> ability = new AbilityDraft(index, rule), rule.summary(), "클릭하여 수정 또는 삭제");
+        }
+        if (d.abilities.size() < Ability.MAX) {
+            button(40, Material.EMERALD, "능력 추가", () -> ability = new AbilityDraft(d.abilities.size(),
+                    new Ability(Ability.Trigger.USE, Ability.Effect.HEAL, 100, 2, 5, 10)));
+        }
+        button(45, Material.ARROW, "조합법 편집으로", () -> abilityList = false, "조합법 저장 버튼을 눌러야 반영됩니다.");
+    }
+
+    private void abilityEditor(Draft d, AbilityDraft a) {
+        Material[] icons = {Material.IRON_SWORD, Material.SHIELD, Material.STICK, Material.IRON_BOOTS,
+                Material.IRON_PICKAXE, Material.SKELETON_SKULL, Material.BOW};
+        for (var trigger : Ability.Trigger.values()) {
+            button(1 + trigger.ordinal(), icons[trigger.ordinal()],
+                    (a.trigger == trigger ? "<green>✓ " : "") + trigger.label, () -> {
+                a.trigger = trigger;
+                if (!a.effect.supports(trigger)) a.effect = Ability.Effect.HEAL;
+            }, "발동 조건 선택");
+        }
+        int slot = 10;
+        for (var effect : Ability.Effect.values()) {
+            if (!effect.supports(a.trigger)) continue;
+            if (slot % 9 == 8) slot += 2;
+            boolean selectedEffect = effect == a.effect;
+            button(slot++, selectedEffect ? Material.LIME_DYE : Material.BOOK,
+                    (selectedEffect ? "<green>✓ " : "") + effect.label, () -> {
+                a.effect = effect;
+                a.power = Math.min(a.power, effect.max);
+            }, effect.hint());
+        }
+        button(37, Material.TARGET, "확률 " + a.chance + "%", () -> number("발동 확률 (%)", 100, n -> a.chance = n));
+        if (a.effect.max > 1) button(39, Material.BLAZE_POWDER, "세기 " + a.power,
+                () -> number("세기", a.effect.max, n -> a.power = n), a.effect.hint());
+        if (a.effect.timed) button(41, Material.CLOCK, "지속 " + a.duration + "초",
+                () -> number("지속 시간 (초)", 300, n -> a.duration = n));
+        button(43, Material.REPEATER, "쿨타임 " + a.cooldown + "초",
+                () -> number("쿨타임 (초)", 0, 3600, n -> a.cooldown = n));
+        button(45, Material.ARROW, "변경 취소", () -> ability = null);
+        button(49, Material.LIME_CONCRETE, "능력 적용", () -> {
+            if (a.index == d.abilities.size()) d.abilities.add(a.rule());
+            else d.abilities.set(a.index, a.rule());
+            ability = null;
+        }, a.rule().summary(), "목록에서 돌아가 조합법을 저장하세요.");
+        if (a.index < d.abilities.size()) button(51, Material.RED_CONCRETE, "이 능력 삭제", () -> {
+            d.abilities.remove(a.index);
+            ability = null;
+        }, "조합법 저장 전에는 취소할 수 있습니다.");
+    }
+
+    private static final class AbilityDraft {
+        final int index;
+        Ability.Trigger trigger;
+        Ability.Effect effect;
+        int chance, power, duration, cooldown;
+
+        AbilityDraft(int index, Ability a) {
+            this.index = index;
+            trigger = a.trigger();
+            effect = a.effect();
+            chance = a.chance();
+            power = a.power();
+            duration = a.duration();
+            cooldown = a.cooldown();
+        }
+
+        Ability rule() { return new Ability(trigger, effect, chance, power, duration, cooldown); }
     }
 
     private ItemStack empty(String label) {
@@ -234,12 +314,16 @@ public final class RecipeMenu extends Menu {
     }
 
     private void number(String label, int max, Consumer<Integer> change) {
-        menus.input(viewer, label + " (1~" + max + ")", s -> {
+        number(label, 1, max, change);
+    }
+
+    private void number(String label, int min, int max, Consumer<Integer> change) {
+        menus.input(viewer, label + " (" + min + "~" + max + ")", s -> {
             try {
                 int n = Integer.parseInt(s);
-                if (n >= 1 && n <= max) { change.accept(n); return null; }
+                if (n >= min && n <= max) { change.accept(n); return null; }
             } catch (NumberFormatException ignored) { }
-            return "1~" + max + " 사이의 정수를 입력하세요.";
+            return min + "~" + max + " 사이의 정수를 입력하세요.";
         }, this);
     }
 
@@ -258,6 +342,7 @@ public final class RecipeMenu extends Menu {
 
     private static final class Draft {
         final String id;
+        final List<Ability> abilities = new ArrayList<>();
         final List<String> grid = new ArrayList<>(Collections.nCopies(9, ""));
         String name = "", category = "일반", description = "", phase = "ALL";
         boolean enabled = true, fixed;
@@ -267,6 +352,7 @@ public final class RecipeMenu extends Menu {
             id = f == null ? "custom_" + UUID.randomUUID().toString().replace("-", "") : f.id();
             if (f == null) return;
             name = f.name();
+            abilities.addAll(f.abilities());
             category = f.category();
             description = f.description();
             phase = f.phase();
@@ -285,6 +371,7 @@ public final class RecipeMenu extends Menu {
         void write(YamlConfiguration yaml) {
             var row = yaml.createSection(id);
             row.set("name", name);
+            Ability.write(row, abilities);
             row.set("category", category);
             row.set("description", description);
             row.set("phase", phase);

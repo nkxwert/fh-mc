@@ -50,6 +50,10 @@ public final class AutoSmeltModifier extends Modifier {
         if (!isGameWorld(event.getBlock().getWorld())) {
             return;
         }
+        smelt(event);
+    }
+
+    public static void smelt(BlockDropItemEvent event) {
         for (Item item : event.getItems()) {
             ItemStack stack = item.getItemStack();
             Material result = SMELT.get(stack.getType());

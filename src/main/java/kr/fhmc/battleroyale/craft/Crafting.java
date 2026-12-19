@@ -32,6 +32,7 @@ import static net.kyori.adventure.text.format.NamedTextColor.*;
 public final class Crafting implements Listener {
     private final BattleRoyalePlugin plugin;
     private final GameManager game;
+    private final AbilityListener abilities;
     private final RoundLedger ledger = new RoundLedger();
     private final Map<NamespacedKey, Formula> registered = new LinkedHashMap<>();
     private final Map<Formula, ItemStack> results = new HashMap<>();
@@ -50,6 +51,7 @@ public final class Crafting implements Listener {
 
     public Crafting(GameManager game) {
         this.game = game;
+        abilities = new AbilityListener(game, this);
         plugin = game.plugin();
         guide = new NamespacedKey(plugin, "craft_guide");
     }
@@ -69,6 +71,8 @@ public final class Crafting implements Listener {
         }
         plugin.getLogger().info("커스텀 조합법 " + registered.size() + "개 등록");
         Bukkit.getPluginManager().registerEvents(this, plugin);
+        Bukkit.getPluginManager().registerEvents(abilities, plugin);
+        Bukkit.getScheduler().runTaskTimer(plugin, abilities::tick, 1L, 1L);
         plugin.getLifecycleManager().registerEventHandler(LifecycleEvents.COMMANDS, event ->
             event.registrar().register(Commands.literal("조합법")
                 .executes(ctx -> {
@@ -114,6 +118,7 @@ public final class Crafting implements Listener {
 
     private void register(Formula f) {
         ItemStack out = result(f);
+        abilities.decorate(f, out);
         NamespacedKey key = new NamespacedKey(plugin, "craft_" + f.id());
         CraftingRecipe recipe;
         if (f.grid().isEmpty()) {
@@ -142,15 +147,19 @@ public final class Crafting implements Listener {
         registered.clear();
         results.clear();
         plain.clear();
+        abilities.clear();
         reset();
     }
 
     public void reset() {
+        abilities.reset();
         ledger.reset();
         pending.clear();
     }
 
-    private boolean active(Player p) {
+    boolean marked(ItemStack item) { return abilities.marked(item); }
+
+    boolean active(Player p) {
         return p.isOnline() && !p.isDead() && p.getGameMode() == GameMode.SURVIVAL
                 && game.isAliveParticipant(p) && game.worlds().isGameWorld(p.getWorld())
                 && !game.isPaused() && !game.isFrozen(p.getUniqueId());
@@ -334,6 +343,7 @@ public final class Crafting implements Listener {
                 lore.add(Component.translatable(icon.getType().translationKey()).append(text(" × " + f.amount())));
                 lore.add(text(f.category() + " • " + RecipeMenu.phaseName(f.phase()), AQUA));
                 if (!f.description().isBlank()) lore.add(text(f.description(), WHITE));
+                for (Ability a : f.abilities()) lore.add(text(a.summary(), AQUA));
                 lore.addAll(details(f, stock));
                 lore.add(text("남은 횟수 " + ledger.left(viewer.getUniqueId(), f) + "/" + f.limit(), YELLOW));
                 lore.add(text(reason.isEmpty() ? "좌클릭 • 바로 제작" : reason, reason.isEmpty() ? GREEN : RED));

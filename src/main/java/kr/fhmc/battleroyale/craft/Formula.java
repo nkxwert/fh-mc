@@ -5,10 +5,11 @@ import java.util.*;
 
 record Formula(String id, String name, int limit, String result, int amount,
                Map<String, Integer> needs, String enchant, int level, boolean enabled,
-               String phase, String category, String description, List<String> grid, String output) {
+               String phase, String category, String description, List<String> grid, String output,
+               List<Ability> abilities) {
     Formula(String id, String name, int limit, String result, int amount,
             Map<String, Integer> needs, String enchant, int level) {
-        this(id, name, limit, result, amount, needs, enchant, level, true, "ALL", "일반", "", List.of(), "");
+        this(id, name, limit, result, amount, needs, enchant, level, true, "ALL", "일반", "", List.of(), "", List.of());
     }
 
     boolean available(String state) {
@@ -56,7 +57,7 @@ record Formula(String id, String name, int limit, String result, int amount,
                     Collections.unmodifiableMap(needs), row.getString("enchant"), row.getInt("level", 1),
                     row.getBoolean("enabled", true), row.getString("phase", "ALL"),
                     row.getString("category", GuideIndex.category(id)), row.getString("description", ""),
-                    List.copyOf(row.getStringList("grid")), row.getString("output", ""));
+                    List.copyOf(row.getStringList("grid")), row.getString("output", ""), Ability.read(row));
             if (!Set.of("ALL", "PREP", "KILL").contains(f.phase)
                     || (!f.grid.isEmpty() && (f.grid.size() != 9 || !counts(f.grid).equals(needs))))
                 throw new IllegalArgumentException("배치 또는 시간대 오류: " + id);
