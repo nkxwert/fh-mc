@@ -12,7 +12,6 @@ import net.kyori.adventure.text.event.ClickEvent;
 import org.bukkit.*;
 import io.papermc.paper.registry.RegistryAccess;
 import io.papermc.paper.registry.RegistryKey;
-import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.enchantments.Enchantment;
 import org.bukkit.entity.Player;
 import org.bukkit.event.*;
@@ -40,6 +39,14 @@ public final class Crafting implements Listener {
     private final Map<UUID, Set<String>> pending = new HashMap<>();
     private final NamespacedKey guide;
     private MenuManager menus;
+    private RecipeStore store;
+
+    RecipeStore store() { return store; }
+
+    void install(List<Formula> entries) {
+        disable();
+        for (Formula f : entries) if (f.enabled()) register(f);
+    }
 
     public Crafting(GameManager game) {
         this.game = game;
@@ -52,10 +59,10 @@ public final class Crafting implements Listener {
         File file = new File(plugin.getDataFolder(), "recipes.yml");
         if (!file.exists()) plugin.saveResource("recipes.yml", false);
         try {
-            YamlConfiguration yaml = new YamlConfiguration();
-            yaml.load(file);
-            for (Formula f : Formula.read(yaml)) register(f);
+            store = new RecipeStore(file.toPath());
+            install(store.entries());
         } catch (Exception ex) {
+            store = null;
             disable();
             plugin.getLogger().severe("조합법 등록 실패: " + ex);
             return;
@@ -84,8 +91,10 @@ public final class Crafting implements Listener {
                 })).build(), "조합법 도감 열기", List.of("recipesbr")));
     }
 
-    private void register(Formula f) {
-        ItemStack out = ItemStack.of(Material.valueOf(f.result()), f.amount());
+    static ItemStack result(Formula f) {
+        ItemStack out = f.output().isEmpty() ? ItemStack.of(Material.valueOf(f.result()), f.amount())
+                : ItemStack.deserializeBytes(Base64.getDecoder().decode(f.output())).asQuantity(f.amount());
+        if (!out.getType().name().equals(f.result())) throw new IllegalArgumentException("결과물 불일치");
         if (f.amount() > out.getMaxStackSize()) throw new IllegalArgumentException(f.id());
         if (f.enchant() != null) {
             Enchantment enchant = RegistryAccess.registryAccess().getRegistry(RegistryKey.ENCHANTMENT).get(NamespacedKey.minecraft(f.enchant()));
@@ -94,12 +103,29 @@ public final class Crafting implements Listener {
             out.addEnchantment(enchant, f.level());
             out.editMeta(meta -> meta.displayName(text(f.name(), AQUA)));
         }
+        return out;
+    }
+
+    private void register(Formula f) {
+        ItemStack out = result(f);
         NamespacedKey key = new NamespacedKey(plugin, "craft_" + f.id());
-        ShapelessRecipe recipe = new ShapelessRecipe(key, out);
-        f.needs().forEach((type, n) -> {
-            ItemStack item = plain.computeIfAbsent(Material.valueOf(type), ItemStack::of);
-            for (int i = 0; i < n; i++) recipe.addIngredient(RecipeChoice.exactChoice(item));
-        });
+        CraftingRecipe recipe;
+        if (f.grid().isEmpty()) {
+            ShapelessRecipe free = new ShapelessRecipe(key, out);
+            f.needs().forEach((type, n) -> {
+                ItemStack item = plain.computeIfAbsent(Material.valueOf(type), ItemStack::of);
+                for (int i = 0; i < n; i++) free.addIngredient(RecipeChoice.exactChoice(item));
+            });
+            recipe = free;
+        } else {
+            ShapedRecipe shaped = new ShapedRecipe(key, out).shape(Formula.pattern(f.grid()));
+            for (int i = 0; i < 9; i++) {
+                String name = f.grid().get(i);
+                if (!name.isEmpty()) shaped.setIngredient((char) ('A' + i),
+                        RecipeChoice.exactChoice(plain.computeIfAbsent(Material.valueOf(name), ItemStack::of)));
+            }
+            recipe = shaped;
+        }
         if (!Bukkit.addRecipe(recipe)) throw new IllegalArgumentException("등록 실패: " + f.id());
         registered.put(key, f);
         results.put(f, out);
@@ -109,6 +135,7 @@ public final class Crafting implements Listener {
         registered.keySet().forEach(Bukkit::removeRecipe);
         registered.clear();
         results.clear();
+        plain.clear();
         reset();
     }
 
@@ -152,7 +179,7 @@ public final class Crafting implements Listener {
     public void preview(PrepareItemCraftEvent e) {
         Formula f = find(e.getRecipe());
         if (f != null && (!(e.getView().getPlayer() instanceof Player p)
-                || !active(p) || ledger.left(p.getUniqueId(), f) <= 0))
+                || !active(p) || !f.available(game.state().name()) || ledger.left(p.getUniqueId(), f) <= 0))
             e.getInventory().setResult(null);
     }
 
@@ -160,7 +187,7 @@ public final class Crafting implements Listener {
     public void table(CraftItemEvent e) {
         Formula f = find(e.getRecipe());
         if (f == null) return;
-        if (!(e.getWhoClicked() instanceof Player p) || !active(p)
+        if (!(e.getWhoClicked() instanceof Player p) || !active(p) || !f.available(game.state().name())
                 || (e.getClick() != ClickType.LEFT && e.getClick() != ClickType.RIGHT)
                 || e.getAction() != InventoryAction.PICKUP_ALL
                 || !results.get(f).equals(e.getCurrentItem()) || !ledger.use(p.getUniqueId(), f)) {
@@ -188,7 +215,7 @@ public final class Crafting implements Listener {
     }
 
     private void make(Player p, Formula f) {
-        if (!active(p) || ledger.left(p.getUniqueId(), f) <= 0) {
+        if (!active(p) || !results.containsKey(f) || !f.available(game.state().name()) || ledger.left(p.getUniqueId(), f) <= 0) {
             p.sendMessage(text("현재 제작할 수 없거나 제작 한도를 모두 사용했습니다.", RED));
             return;
         }
@@ -223,6 +250,7 @@ public final class Crafting implements Listener {
             if (!pending.remove(id, batch) || !active(p)) return;
             Map<String, Integer> stock = stock(p);
             registered.values().stream()
+                    .filter(f -> f.available(game.state().name()))
                     .filter(f -> f.needs().keySet().stream().anyMatch(t -> batch.contains(t) && stock.containsKey(t)))
                     .sorted(Comparator.comparingInt(f -> f.missing(stock)))
                     .filter(f -> ledger.suggest(id, f, f.missing(stock) == 0, Bukkit.getCurrentTick()))
@@ -270,7 +298,19 @@ public final class Crafting implements Listener {
                     lore.add(Component.translatable(icon.getType().translationKey()).append(text(" × " + f.amount())));
                     lore.addAll(details(f, stock));
                     lore.add(text("남은 횟수 " + left + "/" + f.limit(), YELLOW));
-                    lore.add(text("순서 자유 • 좌클릭 제작", left > 0 && f.missing(stock) == 0 ? GREEN : GRAY));
+                    lore.add(text(f.category() + " • " + RecipeMenu.phaseName(f.phase()), AQUA));
+                    if (!f.description().isBlank()) lore.add(text(f.description(), WHITE));
+                    if (!f.grid().isEmpty()) {
+                        for (int y = 0; y < 3; y++) {
+                            Component line = Component.empty();
+                            for (String type : f.grid().subList(y * 3, y * 3 + 3))
+                                line = line.append(type.isEmpty() ? text("□") : Component.translatable(Material.valueOf(type).translationKey()))
+                                        .append(text("  "));
+                            lore.add(line);
+                        }
+                    }
+                    lore.add(text((f.grid().isEmpty() ? "순서 자유" : "모양 고정") + " • 좌클릭 제작",
+                            left > 0 && f.missing(stock) == 0 && f.available(game.state().name()) ? GREEN : GRAY));
                     meta.lore(lore);
                 });
                 set(slot++, icon, click -> {
