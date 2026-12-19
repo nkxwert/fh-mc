@@ -43,6 +43,7 @@ public final class GameSettings {
     private int prepSeconds;
     private int killSeconds;
     private int endSeconds;
+    private boolean endFireworks;
     private int reconnectSeconds;
     private int returnSeconds;
 
@@ -50,6 +51,9 @@ public final class GameSettings {
     private String seed;
     private int mapSize;
     private double oreMultiplier;
+    private boolean allowNether;
+    private double oreDropMultiplier;
+    private SwapMode swapMode;
     private TimeMode timeMode;
     private WeatherMode weatherMode;
     private Difficulty difficulty;
@@ -82,6 +86,10 @@ public final class GameSettings {
     private double attackSpeed;
     private double furnaceSpeed;
     private int randomEventSeconds;
+    private boolean topEnabled;
+    private boolean topInKill;
+    private int topCooldown;
+    private int topMaxUses;
     private int kdMinGames;
     private int leaderboardRefreshSeconds;
 
@@ -111,36 +119,43 @@ public final class GameSettings {
 
         lobbyWorld = c.getString("lobby.world", "");
         lobbyLocation = c.getLocation("lobby.location");
-        minPlayers = clamp(c.getInt("lobby.min-players", 2), 1, 100);
+        minPlayers = clamp(c.getInt("lobby.min-players", 2), 1, 1000);
 
-        prepSeconds = clamp(c.getInt("game.prep-seconds", 900), 10, 7200);
-        killSeconds = clamp(c.getInt("game.kill-seconds", 1500), 10, 14400);
-        endSeconds = clamp(c.getInt("game.end-seconds", 10), 3, 120);
-        reconnectSeconds = clamp(c.getInt("game.reconnect-seconds", 60), 0, 1800);
-        returnSeconds = clamp(c.getInt("game.return-seconds", 3), 0, 60);
+        prepSeconds = clamp(c.getInt("game.prep-seconds", 900), 10, 86400);
+        killSeconds = clamp(c.getInt("game.kill-seconds", 1500), 10, 86400);
+        endSeconds = clamp(c.getInt("game.end-seconds", 10), 0, 3600);
+        endFireworks = c.getBoolean("game.end-fireworks", true);
+        reconnectSeconds = clamp(c.getInt("game.reconnect-seconds", 60), 0, 86400);
+        returnSeconds = clamp(c.getInt("game.return-seconds", 3), 0, 600);
 
         seed = c.getString("map.seed", "random");
-        mapSize = clamp(c.getInt("map.size", 1000), 100, 20000);
-        oreMultiplier = clamp(c.getDouble("map.ore-multiplier", 1.0), 0.0, 10.0);
+        mapSize = clamp(c.getInt("map.size", 1000), 100, 60000);
+        oreMultiplier = clamp(c.getDouble("map.ore-multiplier", 1.0), 0.0, 100.0);
+        allowNether = c.getBoolean("map.nether", false);
+        oreDropMultiplier = clamp(c.getDouble("map.ore-drop-multiplier", 1.0), 1.0, 100.0);
+        // 0.2.1 이전: 특수 규칙 spear_swap + spear-swap-only 를 하나로 합침
+        SwapMode legacy = c.getStringList("rules.modifiers").contains("spear_swap")
+                ? (c.getBoolean("rules.spear-swap-only", false) ? SwapMode.SPEAR : SwapMode.ALL) : SwapMode.OFF;
+        swapMode = SwapMode.parse(c.getString("rules.swap-mode", legacy.name()), legacy);
         timeMode = parseEnum(TimeMode.class, c.getString("map.time"), TimeMode.DAY);
         weatherMode = parseEnum(WeatherMode.class, c.getString("map.weather"), WeatherMode.CLEAR);
         difficulty = parseEnum(Difficulty.class, c.getString("map.difficulty"), Difficulty.NORMAL);
 
-        spawnMinDistance = clamp(c.getInt("spawn.min-distance", 150), 0, 5000);
+        spawnMinDistance = clamp(c.getInt("spawn.min-distance", 150), 0, 30000);
         spawnMaxAttempts = clamp(c.getInt("spawn.max-attempts", 40), 5, 1000);
 
-        borderStartSize = clamp(c.getDouble("border.start-size", 0), 0, 20000);
-        borderDamageAmount = clamp(c.getDouble("border.damage-amount", 1.0), 0, 100);
-        borderDamageBuffer = clamp(c.getDouble("border.damage-buffer", 0.0), 0, 1000);
-        borderBaseDamage = clamp(c.getDouble("border.base-damage", 0.0), 0, 100);
-        borderWarningDistance = clamp(c.getInt("border.warning-distance", 8), 0, 1000);
-        borderWarningSeconds = clamp(c.getInt("border.warning-seconds", 15), 0, 300);
+        borderStartSize = clamp(c.getDouble("border.start-size", 0), 0, 60000);
+        borderDamageAmount = clamp(c.getDouble("border.damage-amount", 1.0), 0, 1000);
+        borderDamageBuffer = clamp(c.getDouble("border.damage-buffer", 0.0), 0, 30000);
+        borderBaseDamage = clamp(c.getDouble("border.base-damage", 0.0), 0, 1000);
+        borderWarningDistance = clamp(c.getInt("border.warning-distance", 8), 0, 30000);
+        borderWarningSeconds = clamp(c.getInt("border.warning-seconds", 15), 0, 3600);
         borderOutsideAlert = c.getBoolean("border.outside-alert", true);
         borderPhases = loadPhases(c, log);
 
         teamMode = parseEnum(TeamMode.class, c.getString("teams.mode"), TeamMode.SOLO);
         teamCount = clamp(c.getInt("teams.count", 4), 2, MAX_TEAMS);
-        teamSize = clamp(c.getInt("teams.size", 2), 1, 50);
+        teamSize = clamp(c.getInt("teams.size", 2), 1, 1000);
         teamAssignment = parseEnum(TeamAssignment.class, c.getString("teams.assignment"), TeamAssignment.AUTO);
         teamColors = loadTeamColors(c.getStringList("teams.colors"));
         teamChat = c.getBoolean("teams.chat", true);
@@ -148,8 +163,12 @@ public final class GameSettings {
 
         enabledModifiers = new LinkedHashSet<>(c.getStringList("rules.modifiers"));
         attackSpeed = clamp(c.getDouble("rules.attack-speed", 4.0), 0.5, 1024);
-        furnaceSpeed = clamp(c.getDouble("rules.furnace-speed", 1.0), 0.5, 20);
-        randomEventSeconds = clamp(c.getInt("rules.random-event-seconds", 180), 30, 1800);
+        furnaceSpeed = clamp(c.getDouble("rules.furnace-speed", 1.0), 0.5, 200);
+        randomEventSeconds = clamp(c.getInt("rules.random-event-seconds", 180), 30, 86400);
+        topEnabled = c.getBoolean("rules.top.enabled", true);
+        topInKill = c.getBoolean("rules.top.kill-phase", false);
+        topCooldown = clamp(c.getInt("rules.top.cooldown-seconds", 30), 0, 86400);
+        topMaxUses = clamp(c.getInt("rules.top.max-uses", 0), 0, 9999);
         kdMinGames = clamp(c.getInt("stats.kd-min-games", 5), 1, 1000);
         leaderboardRefreshSeconds = clamp(c.getInt("stats.leaderboard-refresh-seconds", 300), 30, 3600);
         supply.load();
@@ -233,33 +252,38 @@ public final class GameSettings {
     }
 
     public void setMinPlayers(int value) {
-        minPlayers = clamp(value, 1, 100);
+        minPlayers = clamp(value, 1, 1000);
         put("lobby.min-players", minPlayers);
     }
 
     public void setPrepSeconds(int value) {
-        prepSeconds = clamp(value, 10, 7200);
+        prepSeconds = clamp(value, 10, 86400);
         put("game.prep-seconds", prepSeconds);
     }
 
     public void setKillSeconds(int value) {
-        killSeconds = clamp(value, 10, 14400);
+        killSeconds = clamp(value, 10, 86400);
         put("game.kill-seconds", killSeconds);
     }
 
     public void setEndSeconds(int value) {
-        endSeconds = clamp(value, 3, 120);
+        endSeconds = clamp(value, 0, 3600);
         put("game.end-seconds", endSeconds);
     }
 
+    public void setEndFireworks(boolean value) {
+        endFireworks = value;
+        put("game.end-fireworks", value);
+    }
+
     public void setReconnectSeconds(int value) {
-        reconnectSeconds = clamp(value, 0, 1800);
+        reconnectSeconds = clamp(value, 0, 86400);
         put("game.reconnect-seconds", reconnectSeconds);
     }
 
     /** 0이면 되돌리지 않음 */
     public void setReturnSeconds(int value) {
-        returnSeconds = clamp(value, 0, 60);
+        returnSeconds = clamp(value, 0, 600);
         put("game.return-seconds", returnSeconds);
     }
 
@@ -270,12 +294,33 @@ public final class GameSettings {
     }
 
     public void setMapSize(int value) {
-        mapSize = clamp(value, 100, 20000);
+        mapSize = clamp(value, 100, 60000);
         put("map.size", mapSize);
     }
 
+    public void setOreDropMultiplier(double value) {
+        oreDropMultiplier = clamp(value, 1.0, 100.0);
+        put("map.ore-drop-multiplier", oreDropMultiplier);
+    }
+
+    public void setSwapMode(SwapMode value) {
+        swapMode = value;
+        put("rules.swap-mode", value.name().toLowerCase());
+    }
+
+    /** 로비 위치를 지우면 로비 월드의 스폰을 씁니다. */
+    public void clearLobbyLocation() {
+        this.lobbyLocation = null;
+        put("lobby.location", null);
+    }
+
+    public void setAllowNether(boolean value) {
+        allowNether = value;
+        put("map.nether", value);
+    }
+
     public void setOreMultiplier(double value) {
-        oreMultiplier = clamp(value, 0.0, 10.0);
+        oreMultiplier = clamp(value, 0.0, 100.0);
         put("map.ore-multiplier", oreMultiplier);
     }
 
@@ -295,38 +340,38 @@ public final class GameSettings {
     }
 
     public void setSpawnMinDistance(int value) {
-        spawnMinDistance = clamp(value, 0, 5000);
+        spawnMinDistance = clamp(value, 0, 30000);
         put("spawn.min-distance", spawnMinDistance);
     }
 
     /** 0이면 맵 크기와 같음 */
     public void setBorderStartSize(double value) {
-        borderStartSize = clamp(value, 0, 20000);
+        borderStartSize = clamp(value, 0, 60000);
         put("border.start-size", borderStartSize);
     }
 
     public void setBorderDamageAmount(double value) {
-        borderDamageAmount = clamp(value, 0, 100);
+        borderDamageAmount = clamp(value, 0, 1000);
         put("border.damage-amount", borderDamageAmount);
     }
 
     public void setBorderDamageBuffer(double value) {
-        borderDamageBuffer = clamp(value, 0, 1000);
+        borderDamageBuffer = clamp(value, 0, 30000);
         put("border.damage-buffer", borderDamageBuffer);
     }
 
     public void setBorderBaseDamage(double value) {
-        borderBaseDamage = clamp(value, 0, 100);
+        borderBaseDamage = clamp(value, 0, 1000);
         put("border.base-damage", borderBaseDamage);
     }
 
     public void setBorderWarningDistance(int value) {
-        borderWarningDistance = clamp(value, 0, 1000);
+        borderWarningDistance = clamp(value, 0, 30000);
         put("border.warning-distance", borderWarningDistance);
     }
 
     public void setBorderWarningSeconds(int value) {
-        borderWarningSeconds = clamp(value, 0, 300);
+        borderWarningSeconds = clamp(value, 0, 3600);
         put("border.warning-seconds", borderWarningSeconds);
     }
 
@@ -355,7 +400,7 @@ public final class GameSettings {
     }
 
     public void setTeamSize(int value) {
-        teamSize = clamp(value, 1, 50);
+        teamSize = clamp(value, 1, 1000);
         put("teams.size", teamSize);
     }
 
@@ -404,13 +449,34 @@ public final class GameSettings {
     }
 
     public void setFurnaceSpeed(double value) {
-        furnaceSpeed = clamp(value, 0.5, 20);
+        furnaceSpeed = clamp(value, 0.5, 200);
         put("rules.furnace-speed", furnaceSpeed);
     }
 
     public void setRandomEventSeconds(int value) {
-        randomEventSeconds = clamp(value, 30, 1800);
+        randomEventSeconds = clamp(value, 30, 86400);
         put("rules.random-event-seconds", randomEventSeconds);
+    }
+
+    public void setTopEnabled(boolean value) {
+        topEnabled = value;
+        put("rules.top.enabled", value);
+    }
+
+    public void setTopInKill(boolean value) {
+        topInKill = value;
+        put("rules.top.kill-phase", value);
+    }
+
+    public void setTopCooldown(int value) {
+        topCooldown = clamp(value, 0, 86400);
+        put("rules.top.cooldown-seconds", topCooldown);
+    }
+
+    /** 0이면 무제한 */
+    public void setTopMaxUses(int value) {
+        topMaxUses = clamp(value, 0, 9999);
+        put("rules.top.max-uses", topMaxUses);
     }
 
     // ───────────────────────── 계산된 값 ─────────────────────────
@@ -468,12 +534,18 @@ public final class GameSettings {
     public int minPlayers() { return minPlayers; }
     public int prepSeconds() { return prepSeconds; }
     public int killSeconds() { return killSeconds; }
+    /** 0이면 관리자가 끝낼 때까지 종료 화면 유지 */
     public int endSeconds() { return endSeconds; }
+    public boolean endFireworks() { return endFireworks; }
     public int reconnectSeconds() { return reconnectSeconds; }
     public int returnSeconds() { return returnSeconds; }
     public String seed() { return seed; }
     public int mapSize() { return mapSize; }
     public double oreMultiplier() { return oreMultiplier; }
+    public boolean allowNether() { return allowNether; }
+    public double oreDropMultiplier() { return oreDropMultiplier; }
+    public SwapMode swapMode() { return swapMode; }
+    public boolean hasLobbyLocation() { return lobbyLocation != null; }
     public TimeMode timeMode() { return timeMode; }
     public WeatherMode weatherMode() { return weatherMode; }
     public Difficulty difficulty() { return difficulty; }
@@ -498,6 +570,10 @@ public final class GameSettings {
     public Set<String> enabledModifiers() { return Set.copyOf(enabledModifiers); }
     public boolean isModifierEnabled(String id) { return enabledModifiers.contains(id); }
     public double attackSpeed() { return attackSpeed; }
+    public boolean topEnabled() { return topEnabled; }
+    public boolean topInKill() { return topInKill; }
+    public int topCooldown() { return topCooldown; }
+    public int topMaxUses() { return topMaxUses; }
     public double furnaceSpeed() { return furnaceSpeed; }
     public int randomEventSeconds() { return randomEventSeconds; }
     /** K/D 순위에 오르기 위한 최소 판 수 */

@@ -1,5 +1,7 @@
 # FHBattleRoyale
 
+**v0.3.0 조합법 도감** — 책을 우클릭하거나 `/조합법`을 입력하세요. 좌클릭은 즉시 제작, 우클릭은 상세 보기입니다. [도감과 관리자 편집기 사용법](docs/CRAFTING.md)
+
 바로 아레나 스타일의 마인크래프트 배틀로얄 PvP 서버 플러그인입니다.
 판마다 새 맵을 만들어 랜덤 TP → 광물 시간(PvP 금지) → 킬타임(자기장 축소) → 승리 연출 → 로비 순서로 진행합니다.
 
@@ -27,7 +29,9 @@ ONLINE_MODE=false ./scripts/run-server.sh   # 정품 인증 끄기(한 PC에서 
 
 | 명령어 | 설명 | 권한 |
 |---|---|---|
-| `/br 메뉴` | 관리자 GUI | 관리자 |
+| `/br` 또는 `/br 메뉴` | 관리자 GUI | 관리자 |
+| `/br ?` | 관리 명령어 도움말 | 관리자 |
+| `/top` 또는 `/위로` | 동굴에서 바로 위 지상으로 (특수 규칙 → /top 설정) | 생존자 |
 | `/br 시작` · `일시정지` · `재개` · `건너뛰기` · `종료` | 게임 제어 | `battleroyale.admin.control` |
 | `/br 상태` | 현재 게임 상태 | 관리자 |
 | `/br 로비설정` | 지금 위치를 로비로 | `battleroyale.admin.settings` |
@@ -63,6 +67,7 @@ ONLINE_MODE=false ./scripts/run-server.sh   # 정품 인증 끄기(한 PC에서 
 숫자 버튼: 좌클릭 +, 우클릭 −, Shift로 크게, Q로 채팅 입력. 게임 중 바꾼 설정은 다음 판부터 적용됩니다.
 
 ## 탈락 규칙
+- 맵 설정의 "지옥 허용"을 켜면 판마다 전용 지옥이 만들어지고 포탈로 오갈 수 있습니다. 지옥 자기장은 지상의 1/8 크기로 함께 줄어들고, 지옥에서 죽어도 탈락입니다.
 - 게임 중인 생존자는 어디서 죽든 탈락합니다. 자기장 피해, 게임 월드 밖(로비 등)에서의 사망도 포함됩니다.
 - 생존자가 관리자 `/tp` 같은 이유로 게임 월드 밖에 있으면, 설정한 시간(기본 3초) 뒤 마지막 위치로 되돌아갑니다. 진행 설정의 "이탈 복귀"를 0으로 하면 끕니다.
 - 로비 보호(무적, 허기 없음)는 대기 중인 사람과 관전자에게만 적용됩니다.
@@ -96,5 +101,7 @@ ONLINE_MODE=false ./scripts/run-server.sh   # 정품 인증 끄기(한 PC에서 
 
 - **플러그인 이름 바꾸기:** `gradle.properties`의 `pluginName` 한 곳만 바꾸면 plugin.yml과 jar 이름에 반영됩니다.
   (데이터 폴더 이름도 바뀌므로 기존 서버라면 `plugins/<예전 이름>/` 폴더를 새 이름으로 옮기세요.)
+- **릴리스:** `gradle.properties`의 `pluginVersion`을 올려 `Core`(또는 기본 브랜치)에 푸시하면 GitHub Actions가 빌드·테스트 후
+  Release `v<버전>`을 만들고 `<pluginName>-<버전>.jar`를 올립니다. 같은 버전의 릴리스가 이미 있으면 빌드만 합니다(`.github/workflows/release.yml`).
 - Paper 버전 올리기: `gradle.properties`의 `paperApiVersion`, `paperServerVersion`
 - 패키지 구조: `game`(상태 머신·참가자·팀) · `border` · `world` · `config` · `gui` · `modifier`(특수 규칙, 새 규칙은 `ModifierManager`에 한 줄 등록) · `live`(보급 상자) · `stats` · `preset` · `display` · `listener` · `command`

@@ -161,6 +161,7 @@ public final class GameManager {
         }
         if (state().isRunning()) {
             checkOutsideGameWorld();
+            worlds.syncNether();
         }
         sidebar.update();
         bossBar.update();
@@ -576,9 +577,25 @@ public final class GameManager {
 
     /** 지급품과 특수 규칙 개인 효과 적용(텔레포트 후) */
     public void equip(Player player) {
-        settings.kit().apply(player, round().prepSeconds());
+        // "광물 시간 동안" 효과는 남은 광물 시간만큼만(킬타임 중 부활이면 주지 않음)
+        int prepLeft = switch (state()) {
+            case KILL, END -> 0;
+            case PREP -> phase.remaining();
+            default -> round().prepSeconds();
+        };
+        settings.kit().apply(player, prepLeft);
         modifiers.applyTo(player);
         crafting.give(player);
+    }
+
+    /** 광물 시간이 끝나면(건너뛰기 포함) "광물 시간 동안" 효과를 없앱니다. */
+    public void removePrepEffects() {
+        for (Participant part : participants.values()) {
+            Player player = Bukkit.getPlayer(part.id());
+            if (player != null && part.alive()) {
+                settings.kit().removePrepEffects(player);
+            }
+        }
     }
 
     /** 참가자를 탈락시킵니다. killer가 참가자면 처치 수가 올라갑니다. */
@@ -677,7 +694,7 @@ public final class GameManager {
             if (player == null || !part.alive() || player.isDead()) {
                 continue;
             }
-            if (Worlds.same(player.getWorld(), world)) {
+            if (worlds.isGameWorld(player.getWorld())) {
                 lastGameLocations.put(part.id(), player.getLocation());
                 outsideSeconds.remove(part.id());
                 continue;
@@ -693,7 +710,7 @@ public final class GameManager {
             if (seconds >= limit) {
                 outsideSeconds.remove(part.id());
                 Location back = lastGameLocations.get(part.id());
-                player.teleport(back != null && Worlds.same(back.getWorld(), world) ? back : spectatorSpawn());
+                player.teleport(back != null && worlds.isGameWorld(back.getWorld()) ? back : spectatorSpawn());
                 Messages.send(player, "<green>게임 월드로 돌아왔습니다.");
                 plugin.getLogger().info(player.getName() + "님이 게임 월드 밖에 있어 원래 자리로 되돌렸습니다.");
             }

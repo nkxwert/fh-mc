@@ -18,9 +18,10 @@ import java.util.List;
 /** 3. 맵 설정: 시드, 크기, 광물 배율, 시간대, 날씨, 난이도, 스폰 간격 */
 public final class MapMenu extends Menu {
 
-    static final NumberSpec MAP_SIZE = NumberSpec.integer(100, 20000, 50, 500);
-    static final NumberSpec ORE = NumberSpec.decimal(0, 10, 0.25, 1, 2);
-    static final NumberSpec SPAWN_DISTANCE = NumberSpec.integer(0, 5000, 10, 50);
+    static final NumberSpec MAP_SIZE = NumberSpec.integer(100, 60000, 50, 500);
+    static final NumberSpec ORE_DROP = NumberSpec.decimal(1, 100, 0.5, 5, 1);
+    static final NumberSpec ORE = NumberSpec.decimal(0, 100, 0.25, 1, 2);
+    static final NumberSpec SPAWN_DISTANCE = NumberSpec.integer(0, 30000, 10, 50);
 
     public MapMenu(MenuManager menus, Player viewer) {
         super(menus, viewer);
@@ -53,6 +54,13 @@ public final class MapMenu extends Menu {
                 s::difficulty, s::setDifficulty, MapMenu::difficultyName);
         numberButton(16, Material.COMPASS, "스폰 최소 거리", List.of("랜덤 TP 때 참가자끼리 떨어지는 최소 거리", "자리가 부족하면 자동으로 조금씩 줄입니다."),
                 SPAWN_DISTANCE, s::spawnMinDistance, v -> s.setSpawnMinDistance((int) v), v -> (int) v + "블록");
+        numberButton(20, Material.RAW_IRON, "광물 드롭 배율", List.of("광석 하나를 캘 때 나오는 개수 배율",
+                        "1 = 바닐라, 2 = 두 배", "<dark_gray>광물 배율은 광석 수, 이것은 캘 때 나오는 개수입니다.",
+                        "<dark_gray>자동 제련·행운·광물 2배 규칙과 함께 적용됩니다."),
+                ORE_DROP, s::oreDropMultiplier, s::setOreDropMultiplier, v -> "×" + ORE_DROP.format(v));
+        toggleButton(19, Material.NETHERRACK, "지옥 허용", List.of("켜면 판마다 전용 지옥을 만들고 포탈로 오갈 수 있습니다.",
+                        "지옥 자기장은 지상의 1/8 크기로 함께 줄어듭니다.", "<dark_gray>게임 시작이 몇 초 늦어질 수 있습니다."),
+                s::allowNether, s::setAllowNether);
 
         backButton(27, () -> new MainMenu(menus, viewer));
     }
@@ -64,13 +72,14 @@ public final class MapMenu extends Menu {
         lore.add("현재: <yellow>" + (s.isRandomSeed() ? "랜덤 (매 판 다름)" : s.seed()));
         lore.add("");
         lore.add("<white>좌클릭</white>: 랜덤으로");
-        lore.add("<white>우클릭</white> 또는 <white>Q</white>: 시드 직접 입력");
+        lore.add("<white>우클릭</white>, <white><key:key.drop></white>, <white>숫자키</white>: 시드 직접 입력");
         lore.addAll(nextGameNote());
         set(slot, ItemBuilder.of(Material.WHEAT_SEEDS).name("<gold>시드").lore(lore).glow(!s.isRandomSeed()).build(), click -> {
             if (click == ClickType.LEFT) {
                 s.setSeed("random");
                 playClick();
-            } else if (click == ClickType.RIGHT || click == ClickType.DROP || click == ClickType.CONTROL_DROP) {
+            } else if (click == ClickType.RIGHT || click == ClickType.DROP || click == ClickType.CONTROL_DROP
+                    || click == ClickType.NUMBER_KEY) {
                 menus.input(viewer, "<gold>시드</gold>를 입력하세요. <gray>숫자 또는 문자, <white>랜덤</white>을 입력하면 매 판 무작위", text -> {
                     if (text.length() > 64) {
                         return "64자 이하로 입력해 주세요.";

@@ -6,6 +6,12 @@ import kr.fhmc.battleroyale.util.Messages;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.Player;
 import org.bukkit.entity.Projectile;
+import org.bukkit.Location;
+import org.bukkit.PortalType;
+import org.bukkit.World;
+import org.bukkit.event.entity.EntityPortalEvent;
+import org.bukkit.event.player.PlayerTeleportEvent;
+import kr.fhmc.battleroyale.util.Worlds;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
@@ -63,13 +69,43 @@ public final class CombatListener implements Listener {
         game.handleRespawn(event);
     }
 
-    /** 게임 월드에서는 네더/엔드 포탈을 쓸 수 없습니다. */
+    /** 게임 월드의 포탈: 지옥 허용이면 그 판 전용 지옥과 1:8로 잇고, 아니면(엔드 포함) 막습니다. */
     @EventHandler(ignoreCancelled = true)
     public void onPortal(PlayerPortalEvent event) {
-        if (game.worlds().isGameWorld(event.getFrom().getWorld())) {
+        Location to = portalTarget(event.getFrom(), event.getCause() == PlayerTeleportEvent.TeleportCause.NETHER_PORTAL);
+        if (to != null) {
+            event.setTo(to);
+        } else if (game.worlds().isGameWorld(event.getFrom().getWorld())) {
             event.setCancelled(true);
             Messages.send(event.getPlayer(), "<red>게임 중에는 다른 차원으로 이동할 수 없습니다.");
         }
+    }
+
+    /** 아이템·몹도 같은 규칙(다른 서버 지옥으로 새어 나가지 않게) */
+    @EventHandler(ignoreCancelled = true)
+    public void onEntityPortal(EntityPortalEvent event) {
+        Location to = portalTarget(event.getFrom(), event.getPortalType() == PortalType.NETHER);
+        if (to != null) {
+            event.setTo(to);
+        } else if (game.worlds().isGameWorld(event.getFrom().getWorld())) {
+            event.setCancelled(true);
+        }
+    }
+
+    /** 게임 지상 ↔ 게임 지옥 대상 위치. 해당 없으면 null */
+    private Location portalTarget(Location from, boolean netherPortal) {
+        World over = game.worlds().current();
+        World hell = game.worlds().nether();
+        if (!netherPortal || over == null || hell == null) {
+            return null;
+        }
+        if (Worlds.same(from.getWorld(), over)) {
+            return new Location(hell, from.getX() / 8, Math.min(from.getY(), 120), from.getZ() / 8, from.getYaw(), from.getPitch());
+        }
+        if (Worlds.same(from.getWorld(), hell)) {
+            return new Location(over, from.getX() * 8, from.getY(), from.getZ() * 8, from.getYaw(), from.getPitch());
+        }
+        return null;
     }
 
     private static Player resolveAttacker(Entity damager) {

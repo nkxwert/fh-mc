@@ -16,7 +16,7 @@ import static kr.fhmc.battleroyale.util.Messages.ph;
 /** 5. 지급품 편집: 아이템, 레벨, 포션 효과 */
 public final class KitMenu extends Menu {
 
-    static final NumberSpec LEVEL = NumberSpec.integer(0, 1000, 1, 10);
+    static final NumberSpec LEVEL = NumberSpec.integer(0, 10000, 1, 10);
 
     public KitMenu(MenuManager menus, Player viewer) {
         super(menus, viewer);

@@ -80,6 +80,12 @@ public final class Crafting implements Listener {
                     if (ctx.getSource().getSender() instanceof Player p) {
                         String token = StringArgumentType.getString(ctx, "id");
                         for (Formula f : registered.values()) {
+                            if (("view_" + ledger.token(f)).equals(token)) {
+                                Guide guide = new Guide(p, 0);
+                                guide.detail = f;
+                                menus.open(guide);
+                                return 1;
+                            }
                             if (ledger.token(f).equals(token)) {
                                 make(p, f);
                                 return 1;
@@ -221,8 +227,7 @@ public final class Crafting implements Listener {
         }
         ItemStack[] items = p.getInventory().getStorageContents();
         ItemStack out = results.get(f);
-        List<Pack.Slot> slots = Arrays.stream(items).map(item -> new Pack.Slot(
-                ingredient(item), item == null ? 0 : item.getAmount(), out.isSimilar(item))).toList();
+        List<Pack.Slot> slots = slots(items, out);
         Pack.Slot[] after = Pack.plan(slots, f, out.getMaxStackSize());
         if (after == null) {
             p.sendMessage(text("일반 재료 또는 가방 공간이 부족합니다.", RED));
@@ -255,14 +260,24 @@ public final class Crafting implements Listener {
                     .sorted(Comparator.comparingInt(f -> f.missing(stock)))
                     .filter(f -> ledger.suggest(id, f, f.missing(stock) == 0, Bukkit.getCurrentTick()))
                     .limit(3).forEach(f -> {
-                        boolean ready = f.missing(stock) == 0;
+                        boolean ready = f.missing(stock) == 0 && fits(p.getInventory().getStorageContents(), f);
                         p.sendMessage(text("[추천] ", GOLD).append(text(f.name() + " ", WHITE))
-                                .append(text(ready ? "[바로 제작]" : "[도감 • " + f.missing(stock) + "개 부족]",
+                                .append(text(ready ? "[바로 제작]" : f.missing(stock) == 0 ? "[도감 • 공간 부족]" : "[도감 • " + f.missing(stock) + "개 부족]",
                                         ready ? GREEN : YELLOW)
                                         .hoverEvent(Component.join(net.kyori.adventure.text.JoinConfiguration.newlines(), details(f, stock)))
-                                        .clickEvent(ClickEvent.runCommand(ready ? "/조합법 " + ledger.token(f) : "/조합법"))));
+                                        .clickEvent(ClickEvent.runCommand("/조합법 " + (ready ? "" : "view_") + ledger.token(f)))));
                     });
         });
+    }
+
+    private List<Pack.Slot> slots(ItemStack[] items, ItemStack out) {
+        return Arrays.stream(items).map(item -> new Pack.Slot(
+                ingredient(item), item == null ? 0 : item.getAmount(), out.isSimilar(item))).toList();
+    }
+
+    private boolean fits(ItemStack[] items, Formula f) {
+        ItemStack out = results.get(f);
+        return out != null && Pack.plan(slots(items, out), f, out.getMaxStackSize()) != null;
     }
 
     private List<Component> details(Formula f, Map<String, Integer> stock) {
@@ -278,52 +293,128 @@ public final class Crafting implements Listener {
     }
 
     private final class Guide extends Menu {
-        private final int page;
+        private int page;
+        private String category = "";
+        private boolean readyOnly;
+        private Formula detail;
+
         Guide(Player p, int page) {
             super(Crafting.this.menus, p);
             this.page = page;
         }
-        protected int rows() { return 4; }
-        protected String title() { return "<gold>조합법 도감 • " + (page + 1); }
+
+        protected int rows() { return 5; }
+        protected String title() { return "<gold>조합법 도감"; }
+        public boolean liveRefresh() { return true; }
+
+        private void button(int slot, Material type, String label, Runnable action) {
+            ItemStack icon = ItemStack.of(type);
+            icon.editMeta(meta -> meta.displayName(text(label, YELLOW)));
+            set(slot, icon, click -> {
+                if (click == ClickType.LEFT) {
+                    action.run();
+                    refreshSoon();
+                }
+            });
+        }
+
+        private String status(Formula f, Map<String, Integer> stock, ItemStack[] items) {
+            if (!active(viewer)) return "경기 중 생존자만 제작 가능";
+            if (!f.available(game.state().name())) return RecipeMenu.phaseName(f.phase()) + " 전용";
+            if (ledger.left(viewer.getUniqueId(), f) <= 0) return "제작 한도 소진";
+            if (f.missing(stock) > 0) return "재료 " + f.missing(stock) + "개 부족";
+            return fits(items, f) ? "" : "가방 공간 부족";
+        }
+
+        private ItemStack info(Formula f, Map<String, Integer> stock, String reason) {
+            ItemStack icon = results.get(f).clone();
+            icon.editMeta(meta -> {
+                meta.displayName(text(f.name(), GOLD));
+                List<Component> lore = new ArrayList<>();
+                lore.add(Component.translatable(icon.getType().translationKey()).append(text(" × " + f.amount())));
+                lore.add(text(f.category() + " • " + RecipeMenu.phaseName(f.phase()), AQUA));
+                if (!f.description().isBlank()) lore.add(text(f.description(), WHITE));
+                lore.addAll(details(f, stock));
+                lore.add(text("남은 횟수 " + ledger.left(viewer.getUniqueId(), f) + "/" + f.limit(), YELLOW));
+                lore.add(text(reason.isEmpty() ? "좌클릭 • 바로 제작" : reason, reason.isEmpty() ? GREEN : RED));
+                if (detail == null) lore.add(text("우클릭 • 상세 보기", GRAY));
+                meta.lore(lore);
+            });
+            return icon;
+        }
+
+        private void show(int slot, Formula f, Map<String, Integer> stock, String reason) {
+            set(slot, info(f, stock, reason), click -> {
+                if (click == ClickType.RIGHT) detail = f;
+                if (click == ClickType.LEFT) make(viewer, f);
+                refreshSoon();
+            });
+        }
 
         protected void draw() {
-            var stock = stock(viewer);
-            int slot = 0;
-            for (Formula f : registered.values().stream().skip(page * 27L).limit(27).toList()) {
-                ItemStack icon = results.get(f).clone();
-                int left = ledger.left(viewer.getUniqueId(), f);
-                icon.editMeta(meta -> {
-                    meta.displayName(text(f.name(), GOLD));
-                    var lore = new ArrayList<Component>();
-                    lore.add(Component.translatable(icon.getType().translationKey()).append(text(" × " + f.amount())));
-                    lore.addAll(details(f, stock));
-                    lore.add(text("남은 횟수 " + left + "/" + f.limit(), YELLOW));
-                    lore.add(text(f.category() + " • " + RecipeMenu.phaseName(f.phase()), AQUA));
-                    if (!f.description().isBlank()) lore.add(text(f.description(), WHITE));
-                    if (!f.grid().isEmpty()) {
-                        for (int y = 0; y < 3; y++) {
-                            Component line = Component.empty();
-                            for (String type : f.grid().subList(y * 3, y * 3 + 3))
-                                line = line.append(type.isEmpty() ? text("□") : Component.translatable(Material.valueOf(type).translationKey()))
-                                        .append(text("  "));
-                            lore.add(line);
-                        }
+            closeButton(44);
+            Map<String, Integer> stock = stock(viewer);
+            ItemStack[] items = viewer.getInventory().getStorageContents();
+            if (detail != null && !results.containsKey(detail)) detail = null;
+            if (detail != null) {
+                Formula f = detail;
+                List<String> cells = GuideIndex.layout(f);
+                for (int i = 0; i < 9; i++) {
+                    String type = cells.get(i);
+                    int index = 10 + 9 * (i / 3) + i % 3;
+                    if (type.isEmpty()) {
+                        set(index, ItemStack.of(Material.WHITE_STAINED_GLASS_PANE));
+                    } else {
+                        ItemStack material = ItemStack.of(Material.valueOf(type));
+                        int count = stock.getOrDefault(type, 0);
+                        int need = f.needs().get(type);
+                        material.lore(List.of(text("보유 " + count + " / 필요 " + need, count >= need ? GREEN : RED)));
+                        set(index, material);
                     }
-                    lore.add(text((f.grid().isEmpty() ? "순서 자유" : "모양 고정") + " • 좌클릭 제작",
-                            left > 0 && f.missing(stock) == 0 && f.available(game.state().name()) ? GREEN : GRAY));
-                    meta.lore(lore);
-                });
-                set(slot++, icon, click -> {
-                    if (click == ClickType.LEFT) {
-                        make(viewer, f);
-                        refreshSoon();
-                    }
-                });
+                }
+                button(22, Material.CRAFTING_TABLE, f.grid().isEmpty() ? "순서 자유" : "작업대 모양 고정", () -> {});
+                show(24, f, stock, status(f, stock, items));
+                button(36, Material.ARROW, "목록으로", () -> detail = null);
+                return;
             }
-            if (page > 0) set(27, ItemStack.of(Material.ARROW), c -> menus.open(new Guide(viewer, page - 1)));
-            closeButton(31);
-            if ((page + 1) * 27 < registered.size())
-                set(35, ItemStack.of(Material.ARROW), c -> menus.open(new Guide(viewer, page + 1)));
+
+            List<String> categories = new ArrayList<>();
+            categories.add("");
+            registered.values().stream().map(Formula::category).distinct().filter(s -> !s.isBlank()).forEach(categories::add);
+            if (!categories.contains(category)) category = "";
+            Map<Formula, String> reasons = new HashMap<>();
+            List<Formula> list = GuideIndex.filter(registered.values(), category, readyOnly,
+                    f -> reasons.computeIfAbsent(f, key -> status(key, stock, items)).isEmpty());
+            int last = GuideIndex.lastPage(list.size());
+            page = Math.min(page, last);
+            int start = page * GuideIndex.PAGE;
+            for (int i = start; i < Math.min(start + GuideIndex.PAGE, list.size()); i++) {
+                Formula f = list.get(i);
+                show(i - start, f, stock, reasons.computeIfAbsent(f, key -> status(key, stock, items)));
+            }
+            if (list.isEmpty()) button(13, Material.BARRIER, "조건에 맞는 조합법 없음 • 필터 초기화", () -> {
+                category = "";
+                readyOnly = false;
+            });
+            ItemStack selector = ItemStack.of(Material.BOOKSHELF);
+            selector.editMeta(meta -> {
+                meta.displayName(text("분류 • " + (category.isEmpty() ? "전체" : category), GOLD));
+                meta.lore(List.of(text("좌클릭 다음 • 우클릭 이전 • Shift 전체", GRAY)));
+            });
+            set(38, selector, click -> {
+                int next = categories.indexOf(category) + (click == ClickType.RIGHT ? -1 : 1);
+                category = click.isShiftClick() ? "" : categories.get(Math.floorMod(next, categories.size()));
+                page = 0;
+                refreshSoon();
+            });
+            button(42, readyOnly ? Material.LIME_DYE : Material.GRAY_DYE,
+                    readyOnly ? "제작 가능만 표시 중 • 전체 보기" : "전체 표시 중 • 제작 가능만 보기", () -> {
+                readyOnly = !readyOnly;
+                page = 0;
+            });
+            button(40, Material.BOOK, list.size() + "개 • " + (page + 1) + "/" + (last + 1) + "쪽", () -> page = 0);
+            if (page > 0) button(36, Material.ARROW, "이전 쪽", () -> page--);
+            if (page < last) button(43, Material.ARROW, "다음 쪽", () -> page++);
         }
     }
 }

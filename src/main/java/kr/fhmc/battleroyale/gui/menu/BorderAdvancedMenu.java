@@ -13,11 +13,11 @@ import java.util.List;
 /** 진행 설정 → 자기장 고급 설정: 피해와 경고 */
 public final class BorderAdvancedMenu extends Menu {
 
-    static final NumberSpec DAMAGE = NumberSpec.decimal(0, 100, 0.5, 2, 1);
-    static final NumberSpec BUFFER = NumberSpec.integer(0, 1000, 1, 10);
-    static final NumberSpec BASE_DAMAGE = NumberSpec.decimal(0, 100, 0.5, 2, 1);
-    static final NumberSpec WARNING_DISTANCE = NumberSpec.integer(0, 1000, 1, 10);
-    static final NumberSpec WARNING_SECONDS = NumberSpec.seconds(0, 300, 5, 30);
+    static final NumberSpec DAMAGE = NumberSpec.decimal(0, 1000, 0.5, 2, 1);
+    static final NumberSpec BUFFER = NumberSpec.integer(0, 30000, 1, 10);
+    static final NumberSpec BASE_DAMAGE = NumberSpec.decimal(0, 1000, 0.5, 2, 1);
+    static final NumberSpec WARNING_DISTANCE = NumberSpec.integer(0, 30000, 1, 10);
+    static final NumberSpec WARNING_SECONDS = NumberSpec.seconds(0, 3600, 5, 30);
 
     public BorderAdvancedMenu(MenuManager menus, Player viewer) {
         super(menus, viewer);

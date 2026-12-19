@@ -2,6 +2,7 @@ package kr.fhmc.battleroyale.game;
 
 import kr.fhmc.battleroyale.config.BorderPhase;
 import kr.fhmc.battleroyale.config.GameSettings;
+import kr.fhmc.battleroyale.config.SwapMode;
 import kr.fhmc.battleroyale.config.TeamMode;
 
 import java.util.List;
@@ -15,7 +16,9 @@ public record RoundConfig(int prepSeconds, int killSeconds, int endSeconds, int 
                           double borderStartSize, List<BorderPhase> borderPhases,
                           double borderBaseDamage, int borderWarningDistance, int borderWarningSeconds, boolean borderOutsideAlert,
                           TeamMode teamMode, boolean teamChat, boolean friendlyFire,
-                          Set<String> modifiers, double attackSpeed, double furnaceSpeed, int randomEventSeconds) {
+                          Set<String> modifiers, double attackSpeed, double furnaceSpeed, int randomEventSeconds,
+                          boolean topEnabled, boolean topInKill, int topCooldown, int topMaxUses,
+                          double oreDropMultiplier, SwapMode swapMode) {
 
     public RoundConfig {
         borderPhases = List.copyOf(borderPhases);
@@ -27,7 +30,9 @@ public record RoundConfig(int prepSeconds, int killSeconds, int endSeconds, int 
                 s.borderStartSize(), s.borderPhases(),
                 s.borderBaseDamage(), s.borderWarningDistance(), s.borderWarningSeconds(), s.borderOutsideAlert(),
                 s.teamMode(), s.teamChat(), s.friendlyFire(),
-                s.enabledModifiers(), s.attackSpeed(), s.furnaceSpeed(), s.randomEventSeconds());
+                s.enabledModifiers(), s.attackSpeed(), s.furnaceSpeed(), s.randomEventSeconds(),
+                s.topEnabled(), s.topInKill(), s.topCooldown(), s.topMaxUses(),
+                s.oreDropMultiplier(), s.swapMode());
     }
 
     public boolean isTeamGame() {

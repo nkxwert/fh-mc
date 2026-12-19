@@ -59,7 +59,7 @@ public final class TeamAssignMenu extends Menu {
                     : s.teamColors().get(team).tag() + (team + 1) + "팀";
             set(i, ItemBuilder.of(PlayerHeads.of(target)).name("<white>" + target.getName())
                             .lore("현재: " + current, "", "<white>좌클릭</white>: 다음 팀  <white>우클릭</white>: 이전 팀",
-                                    "<white>Q</white>: 배정 해제").build(),
+                                    "<white><key:key.drop></white> 또는 <white>숫자키</white>: 배정 해제").build(),
                     click -> {
                         game().teams().setManualTeam(target.getUniqueId(), cycle(team, click, s.teamCount()));
                         playClick();
@@ -106,7 +106,7 @@ public final class TeamAssignMenu extends Menu {
     }
 
     private static Integer cycle(Integer team, ClickType click, int count) {
-        if (click == ClickType.DROP || click == ClickType.CONTROL_DROP) {
+        if (click == ClickType.DROP || click == ClickType.CONTROL_DROP || click == ClickType.NUMBER_KEY) {
             return null;
         }
         // 미배정(-1) → 0 → 1 → … → count-1 → 미배정

@@ -76,8 +76,13 @@ public final class BossBarDisplay {
                 color = BossBar.Color.RED;
             }
             case END -> {
-                text = "<light_purple>게임 종료 <gray>· 로비 이동까지 <white>" + phase.remaining() + "초";
-                progress = ratio(phase.remaining(), phase.totalSeconds());
+                if (phase.totalSeconds() <= 0) {
+                    text = "<light_purple>게임 종료 <gray>· 관리자가 끝내면 로비로 이동";
+                    progress = 1f;
+                } else {
+                    text = "<light_purple>게임 종료 <gray>· 로비 이동까지 <white>" + phase.remaining() + "초";
+                    progress = ratio(phase.remaining(), phase.totalSeconds());
+                }
                 color = BossBar.Color.PURPLE;
             }
             default -> throw new IllegalStateException();

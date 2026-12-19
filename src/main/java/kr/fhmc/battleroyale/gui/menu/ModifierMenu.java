@@ -1,6 +1,7 @@
 package kr.fhmc.battleroyale.gui.menu;
 
 import kr.fhmc.battleroyale.config.GameSettings;
+import kr.fhmc.battleroyale.config.SwapMode;
 import kr.fhmc.battleroyale.gui.ItemBuilder;
 import kr.fhmc.battleroyale.gui.Menu;
 import kr.fhmc.battleroyale.gui.MenuManager;
@@ -17,8 +18,8 @@ public final class ModifierMenu extends Menu {
 
     private static final int[] RULE_SLOTS = {10, 11, 12, 13, 14, 15, 16, 19, 20, 21, 22, 23, 24, 25};
     static final NumberSpec ATTACK_SPEED = NumberSpec.decimal(0.5, 1024, 0.5, 4, 1);
-    static final NumberSpec FURNACE_SPEED = NumberSpec.decimal(0.5, 20, 0.5, 2, 1);
-    static final NumberSpec EVENT_INTERVAL = NumberSpec.seconds(30, 1800, 30, 300);
+    static final NumberSpec FURNACE_SPEED = NumberSpec.decimal(0.5, 200, 0.5, 10, 1);
+    static final NumberSpec EVENT_INTERVAL = NumberSpec.seconds(30, 86400, 30, 300);
 
     public ModifierMenu(MenuManager menus, Player viewer) {
         super(menus, viewer);
@@ -62,6 +63,18 @@ public final class ModifierMenu extends Menu {
                 List.of("'랜덤 이벤트' 규칙이 켜져 있을 때", "킬타임 중 이벤트가 일어나는 평균 간격(±25%)"),
                 EVENT_INTERVAL, s::randomEventSeconds, v -> s.setRandomEventSeconds((int) v), null);
 
+        cycleButton(34, Material.IRON_SPEAR, "무기 스왑", List.of("무기를 바꾼 직후 쿨다운 없이 풀 대미지로 칠 수 있는지",
+                        "<dark_gray>26.2부터 바닐라는 바꾼 직후 공격이 약해집니다(창 스왑 막힘)."),
+                SwapMode.values(), s::swapMode, s::setSwapMode, SwapMode::displayName);
+        set(35, ItemBuilder.of(Material.LADDER).name("<gold>/top 설정")
+                .lore("사용: " + (s.topEnabled() ? "<green>켜짐" : "<red>꺼짐"),
+                        "단계: <white>" + (s.topInKill() ? "광물 시간 + 킬타임" : "광물 시간만"),
+                        "쿨다운: <white>" + (s.topCooldown() == 0 ? "없음" : s.topCooldown() + "초")
+                                + "</white> · 판당: <white>" + (s.topMaxUses() == 0 ? "무제한" : s.topMaxUses() + "회"),
+                        "", "<white>클릭</white>: 열기").build(), click -> {
+            playClick();
+            menus.open(new TopMenu(menus, viewer));
+        });
         backButton(36, () -> new MainMenu(menus, viewer));
     }
 }

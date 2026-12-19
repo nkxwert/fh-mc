@@ -2,6 +2,7 @@ package kr.fhmc.battleroyale;
 
 import kr.fhmc.battleroyale.command.AdminCommand;
 import kr.fhmc.battleroyale.command.StatsCommand;
+import kr.fhmc.battleroyale.command.TopCommand;
 import kr.fhmc.battleroyale.display.LeaderboardDisplay;
 import kr.fhmc.battleroyale.preset.PresetManager;
 import kr.fhmc.battleroyale.stats.StatsService;
@@ -13,6 +14,7 @@ import kr.fhmc.battleroyale.listener.ChatListener;
 import kr.fhmc.battleroyale.listener.CombatListener;
 import kr.fhmc.battleroyale.listener.FreezeListener;
 import kr.fhmc.battleroyale.listener.RulesListener;
+import kr.fhmc.battleroyale.listener.SwapListener;
 import kr.fhmc.battleroyale.listener.LobbyProtectionListener;
 import kr.fhmc.battleroyale.listener.PlayerConnectionListener;
 import kr.fhmc.battleroyale.util.Items;
@@ -53,6 +55,7 @@ public final class BattleRoyalePlugin extends JavaPlugin {
         pm.registerEvents(new CombatListener(game), this);
         pm.registerEvents(new ChatListener(game), this);
         pm.registerEvents(new RulesListener(game), this);
+        pm.registerEvents(new SwapListener(game, this), this);
         pm.registerEvents(new FreezeListener(game), this);
         pm.registerEvents(new LobbyProtectionListener(settings, menus), this);
         pm.registerEvents(new MenuListener(), this);
@@ -65,6 +68,7 @@ public final class BattleRoyalePlugin extends JavaPlugin {
         new AdminCommand(this, game, menus, presets).register();
         new StatsCommand(this, menus).register();
         game.crafting().enable(menus);
+        new TopCommand(this, game).register();
         game.enable();
         leaderboards.start();
         getLogger().info("배틀로얄 플러그인이 활성화되었습니다.");

@@ -52,8 +52,10 @@ public final class MainMenu extends Menu {
                 Permissions.canControl(viewer), () -> new InterventionMenu(menus, viewer));
         category(22, Material.WRITABLE_BOOK, "프리셋", "설정 전체를 이름 붙여 저장·불러오기", settings,
                 () -> new PresetMenu(menus, viewer));
-        category(23, Material.CRAFTING_TABLE, "커스텀 조합법", "추가 · 수정 · 활성화 · 삭제", settings,
+        category(21, Material.CRAFTING_TABLE, "커스텀 조합법", "추가 · 수정 · 활성화 · 삭제", settings,
                 () -> new kr.fhmc.battleroyale.craft.RecipeMenu(menus, viewer));
+        category(23, Material.OAK_DOOR, "로비 설정", "로비 위치 지정 · 이동 · 초기화", settings,
+                () -> new LobbyMenu(menus, viewer));
         closeButton(26);
     }
 

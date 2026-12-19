@@ -76,7 +76,7 @@ public final class PresetMenu extends Menu {
         }
 
         set(49, ItemBuilder.of(Material.LIME_DYE).name("<green><bold>현재 설정 저장")
-                .lore("지금 설정을 새 프리셋으로 저장합니다.", "이름은 채팅으로 입력합니다(" + PresetNames.MAX_LENGTH + "자 이하).", "",
+                .lore("지금 설정을 새 프리셋으로 저장합니다.", "이름은 입력창에 적습니다(" + PresetNames.MAX_LENGTH + "자 이하).", "",
                         "<white>클릭</white>: 이름 입력").build(), click -> askName());
         if (page > 0) {
             set(48, ItemBuilder.of(Material.SPECTRAL_ARROW).name("<yellow>이전 페이지").build(), click -> {

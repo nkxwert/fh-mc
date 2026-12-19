@@ -55,7 +55,7 @@ record Formula(String id, String name, int limit, String result, int amount,
                     row.getString("result", ""), row.getInt("amount", 1),
                     Collections.unmodifiableMap(needs), row.getString("enchant"), row.getInt("level", 1),
                     row.getBoolean("enabled", true), row.getString("phase", "ALL"),
-                    row.getString("category", "일반"), row.getString("description", ""),
+                    row.getString("category", GuideIndex.category(id)), row.getString("description", ""),
                     List.copyOf(row.getStringList("grid")), row.getString("output", ""));
             if (!Set.of("ALL", "PREP", "KILL").contains(f.phase)
                     || (!f.grid.isEmpty() && (f.grid.size() != 9 || !counts(f.grid).equals(needs))))
