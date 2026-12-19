@@ -64,7 +64,7 @@ public final class ControlMenu extends Menu {
                             refreshSoon();
                         });
             } else {
-                set(12, ItemBuilder.of(Material.YELLOW_DYE).name("<yellow><bold>일시정지").lore("타이머와 자기장을 멈춥니다.").build(),
+                set(12, ItemBuilder.of(Material.YELLOW_DYE).name("<yellow><bold>일시정지").lore("타이머와 자기장을 멈추고 PvP를 차단합니다.").build(),
                         click -> {
                             playClick();
                             game.pause(viewer);

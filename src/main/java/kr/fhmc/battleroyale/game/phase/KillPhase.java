@@ -51,7 +51,7 @@ public final class KillPhase extends GamePhase {
 
     @Override
     public void enter() {
-        world.setGameRule(GameRules.PVP, true);
+        setPvp(true);
         game.participants().forEach(p -> p.resetOfflineTimer());
         world.getPlayers().forEach(p -> {
             Messages.title(p, "<red><bold>킬타임 시작!</bold>", "<gray>이제 PvP가 허용됩니다");
@@ -118,11 +118,20 @@ public final class KillPhase extends GamePhase {
 
     @Override
     public void onPause() {
+        setPvp(false);
         border.pause();
     }
 
     @Override
     public void onResume() {
+        setPvp(true);
         border.resume();
+    }
+
+    private void setPvp(boolean enabled) {
+        world.setGameRule(GameRules.PVP, enabled);
+        // 다음 월드 동기화 틱 전에도 지옥에서 같은 규칙을 적용합니다.
+        World nether = game.worlds().nether();
+        if (nether != null) nether.setGameRule(GameRules.PVP, enabled);
     }
 }

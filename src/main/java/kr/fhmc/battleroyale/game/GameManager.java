@@ -191,7 +191,7 @@ public final class GameManager {
             Messages.send(by, "<red>이미 맵을 준비하고 있습니다.");
             return;
         }
-        List<Player> players = new ArrayList<>(Bukkit.getOnlinePlayers());
+        List<UUID> players = Bukkit.getOnlinePlayers().stream().map(Player::getUniqueId).toList();
         if (players.size() < settings.minPlayers()) {
             Messages.send(by, "<red>최소 <min>명이 있어야 시작할 수 있습니다. <gray>(현재 <now>명)",
                     ph("min", settings.minPlayers()), ph("now", players.size()));
@@ -201,7 +201,7 @@ public final class GameManager {
         List<List<UUID>> layout = null;
         if (config.isTeamGame()) {
             try {
-                layout = teams.plan(players.stream().map(Player::getUniqueId).toList());
+                layout = teams.plan(players);
             } catch (IllegalArgumentException e) {
                 Messages.send(by, "<red>" + e.getMessage() + " <gray>팀 수나 팀 인원을 늘려 주세요.");
                 return;
@@ -215,13 +215,21 @@ public final class GameManager {
         Messages.broadcast("<yellow>게임 맵을 생성하는 중입니다... 잠시 서버가 멈출 수 있습니다.");
 
         // 공지가 먼저 전송되도록 한 틱 뒤에 월드를 만듭니다.
-        Bukkit.getScheduler().runTask(plugin, () -> createAndPlace(token, 1, spawnCount, players, finalLayout));
+        StartRoster roster = new StartRoster(players, settings.minPlayers());
+        Bukkit.getScheduler().runTask(plugin, () -> createAndPlace(token, 1, spawnCount, roster, finalLayout));
     }
 
     /** 무작위 시드에서 시작 지점을 못 찾으면(대부분 바다 등) 새 맵으로 다시 시도하는 횟수 */
     private static final int MAX_MAP_ATTEMPTS = 3;
 
-    private void createAndPlace(int token, int attempt, int spawnCount, List<Player> players, List<List<UUID>> layout) {
+    record StartRoster(List<UUID> ids, int minimum) {
+        List<UUID> eligible(java.util.function.Predicate<UUID> online) {
+            List<UUID> present = ids.stream().filter(online).toList();
+            return present.size() >= minimum ? present : List.of();
+        }
+    }
+
+    private void createAndPlace(int token, int attempt, int spawnCount, StartRoster roster, List<List<UUID>> layout) {
         if (token != loadingToken) {
             return;
         }
@@ -241,6 +249,18 @@ public final class GameManager {
                     if (token != loadingToken) {
                         return; // 그 사이 강제 종료됨
                     }
+                    List<UUID> present = roster.eligible(id -> {
+                        Player player = Bukkit.getPlayer(id);
+                        return player != null && player.isOnline();
+                    });
+                    if (present.isEmpty()) {
+                        loading = false;
+                        round = null;
+                        worlds.deleteCurrent();
+                        Messages.broadcast("<red>맵 준비 중 참가 인원이 부족해 게임을 취소했습니다. <gray>(최소 <min>명)",
+                                ph("min", roster.minimum()));
+                        return;
+                    }
                     if (error != null) {
                         plugin.getLogger().warning(error.getMessage());
                         worlds.deleteCurrent();
@@ -248,7 +268,7 @@ public final class GameManager {
                             Messages.broadcast("<yellow>시작 지점이 부족한 맵이라 새 맵을 만듭니다... <gray>(<n>/<max>)",
                                     ph("n", attempt + 1), ph("max", MAX_MAP_ATTEMPTS));
                             Bukkit.getScheduler().runTask(plugin,
-                                    () -> createAndPlace(token, attempt + 1, spawnCount, players, layout));
+                                    () -> createAndPlace(token, attempt + 1, spawnCount, roster, layout));
                             return;
                         }
                         loading = false;
@@ -259,11 +279,11 @@ public final class GameManager {
                         return;
                     }
                     loading = false;
-                    beginPrep(world, spawns, players, layout);
+                    beginPrep(world, spawns, present, layout);
                 });
     }
 
-    private void beginPrep(World world, List<Location> spawns, List<Player> players, List<List<UUID>> layout) {
+    private void beginPrep(World world, List<Location> spawns, List<UUID> players, List<List<UUID>> layout) {
         participants.clear();
         crafting.reset();
         deathLocations.clear();
@@ -279,8 +299,9 @@ public final class GameManager {
 
         if (layout == null) {
             int index = 0;
-            for (Player player : players) {
-                if (player.isOnline()) {
+            for (UUID id : players) {
+                Player player = Bukkit.getPlayer(id);
+                if (player != null && player.isOnline()) {
                     participants.put(player.getUniqueId(), new Participant(player.getUniqueId(), player.getName()));
                     spawnOf.put(player.getUniqueId(), shuffled.get(index++ % shuffled.size()));
                 }
@@ -329,7 +350,7 @@ public final class GameManager {
         }
         paused = true;
         phase.onPause();
-        Messages.broadcast("<yellow><bold>게임이 일시정지되었습니다.</bold> <gray>타이머와 자기장이 멈춥니다.");
+        Messages.broadcast("<yellow><bold>게임이 일시정지되었습니다.</bold> <gray>타이머와 자기장이 멈추고 PvP가 차단됩니다.");
     }
 
     public void resume(Audience by) {
@@ -699,7 +720,9 @@ public final class GameManager {
                 outsideSeconds.remove(part.id());
                 continue;
             }
-            if (limit <= 0) {
+            // 첫 비동기 스폰 이동이 끝나기 전에는 로비에 있어도 이탈이 아닙니다.
+            if (limit <= 0 || (state() == GameState.PREP && isFrozen(part.id())
+                    && !lastGameLocations.containsKey(part.id()))) {
                 continue;
             }
             int seconds = outsideSeconds.merge(part.id(), 1, Integer::sum);

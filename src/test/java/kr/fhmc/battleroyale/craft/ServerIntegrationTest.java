@@ -277,6 +277,22 @@ public class ServerIntegrationTest {
         assertTrue(player.getInventory().contains(Material.CHARCOAL, 16));
     }
 
+    @Test void pausedKillPhaseBlocksMeleeAndArrowsButResumeRestoresCombat() {
+        var target = server.addPlayer();
+        target.setGameMode(GameMode.SURVIVAL);
+        var arrow = mock(org.bukkit.entity.AbstractArrow.class);
+        when(arrow.getShooter()).thenReturn(player);
+        when(plugin.match.state()).thenReturn(GameState.KILL);
+        when(plugin.match.round()).thenReturn(mock(RoundConfig.class));
+        server.getPluginManager().registerEvents(new CombatListener(plugin.match), plugin);
+        when(plugin.match.isPaused()).thenReturn(true);
+        verify(hit(target, player)).setCancelled(true);
+        verify(hit(target, arrow)).setCancelled(true);
+        when(plugin.match.isPaused()).thenReturn(false);
+        verify(hit(target, player), never()).setCancelled(true);
+        verify(hit(target, arrow), never()).setCancelled(true);
+    }
+
     @Test void combatRulesAndDrain() throws Exception {
         plugin.crafting.store().change(plugin.crafting.store().revision(),
             y -> y.set("blood_edge.abilities.slot1.chance", 100), plugin.crafting::install);

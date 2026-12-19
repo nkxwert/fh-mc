@@ -30,7 +30,7 @@ public final class CombatListener implements Listener {
         this.game = game;
     }
 
-    /** 킬타임이 아니면 플레이어끼리의 피해를 막습니다(게임룰 PvP와 이중 안전장치). */
+    /** 킬타임 진행 중에만 플레이어끼리의 피해를 허용합니다(게임룰 PvP와 이중 안전장치). */
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
     public void onPvp(EntityDamageByEntityEvent event) {
         if (!(event.getEntity() instanceof Player victim) || !game.worlds().isGameWorld(victim.getWorld())) {
@@ -40,7 +40,7 @@ public final class CombatListener implements Listener {
         if (attacker == null || attacker.equals(victim)) {
             return;
         }
-        if (game.state() != GameState.KILL) {
+        if (game.state() != GameState.KILL || game.isPaused()) {
             event.setCancelled(true);
             return;
         }
