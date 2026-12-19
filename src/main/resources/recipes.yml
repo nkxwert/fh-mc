@@ -1,0 +1,177 @@
+# 순서가 자유로운 조합법입니다. 재료 합계는 최대 9개, 한도는 개인별 한 경기 제작 횟수입니다.
+# 변경 후 서버를 다시 시작하세요. 마법 부여는 선택 사항입니다.
+coal:
+  name: 야영 숯
+  limit: 4
+  result: CHARCOAL
+  amount: 4
+  ingredients:
+    STICK: 3
+    COBBLESTONE: 2
+iron:
+  name: 급속 제철
+  limit: 4
+  result: IRON_INGOT
+  amount: 5
+  ingredients:
+    RAW_IRON: 4
+    COAL: 1
+    COBBLESTONE: 2
+gold:
+  name: 사금 정련
+  limit: 3
+  result: GOLD_INGOT
+  amount: 4
+  ingredients:
+    RAW_GOLD: 3
+    CHARCOAL: 1
+    GRAVEL: 2
+thread:
+  name: 들판의 실
+  limit: 3
+  result: STRING
+  amount: 3
+  ingredients:
+    WHEAT: 3
+    FLINT: 1
+arrows:
+  name: 사냥꾼의 화살
+  limit: 5
+  result: ARROW
+  amount: 12
+  ingredients:
+    STICK: 2
+    FLINT: 2
+    FEATHER: 1
+hide:
+  name: 가죽 무두질
+  limit: 3
+  result: LEATHER
+  amount: 2
+  ingredients:
+    ROTTEN_FLESH: 3
+    COAL: 1
+books:
+  name: 탐험가의 서재
+  limit: 3
+  result: BOOK
+  amount: 3
+  ingredients:
+    SUGAR_CANE: 4
+    LEATHER: 1
+    LAPIS_LAZULI: 1
+xp:
+  name: 청금석 정수
+  limit: 4
+  result: EXPERIENCE_BOTTLE
+  amount: 5
+  ingredients:
+    GLASS: 1
+    LAPIS_LAZULI: 3
+    REDSTONE: 2
+food:
+  name: 산악 식량
+  limit: 3
+  result: COOKED_BEEF
+  amount: 4
+  ingredients:
+    BEEF: 2
+    BROWN_MUSHROOM: 1
+    COAL: 1
+apple:
+  name: 황금 과실
+  limit: 2
+  result: GOLDEN_APPLE
+  amount: 1
+  ingredients:
+    APPLE: 1
+    GOLD_INGOT: 6
+    REDSTONE: 1
+carrot:
+  name: 행군 간식
+  limit: 3
+  result: GOLDEN_CARROT
+  amount: 4
+  ingredients:
+    CARROT: 2
+    GOLD_INGOT: 1
+    SUGAR: 1
+pick:
+  name: 심층 채굴곡괭이
+  limit: 1
+  result: IRON_PICKAXE
+  amount: 1
+  ingredients:
+    IRON_INGOT: 3
+    STICK: 2
+    REDSTONE: 2
+    LAPIS_LAZULI: 1
+  enchant: efficiency
+  level: 3
+axe:
+  name: 개척자의 도끼
+  limit: 1
+  result: IRON_AXE
+  amount: 1
+  ingredients:
+    IRON_INGOT: 3
+    STICK: 2
+    FLINT: 1
+    COPPER_INGOT: 1
+  enchant: efficiency
+  level: 2
+blade:
+  name: 자철석 칼날
+  limit: 1
+  result: IRON_SWORD
+  amount: 1
+  ingredients:
+    IRON_INGOT: 2
+    STICK: 1
+    REDSTONE: 3
+    LAPIS_LAZULI: 1
+  enchant: sharpness
+  level: 2
+bow:
+  name: 매의 활
+  limit: 1
+  result: BOW
+  amount: 1
+  ingredients:
+    STICK: 3
+    STRING: 3
+    FEATHER: 1
+    REDSTONE: 1
+  enchant: power
+  level: 1
+boots:
+  name: 절벽 장화
+  limit: 1
+  result: IRON_BOOTS
+  amount: 1
+  ingredients:
+    IRON_INGOT: 4
+    FEATHER: 3
+  enchant: feather_falling
+  level: 3
+chest:
+  name: 강철 흉갑
+  limit: 1
+  result: IRON_CHESTPLATE
+  amount: 1
+  ingredients:
+    IRON_INGOT: 7
+    DIAMOND: 1
+    OBSIDIAN: 1
+  enchant: protection
+  level: 2
+pearl:
+  name: 균열의 진주
+  limit: 1
+  result: ENDER_PEARL
+  amount: 1
+  ingredients:
+    DIAMOND: 1
+    OBSIDIAN: 2
+    REDSTONE: 3
+    LAPIS_LAZULI: 2

@@ -2,6 +2,7 @@ package kr.fhmc.battleroyale.game;
 
 import kr.fhmc.battleroyale.util.Worlds;
 import kr.fhmc.battleroyale.BattleRoyalePlugin;
+import kr.fhmc.battleroyale.craft.Crafting;
 import kr.fhmc.battleroyale.config.GameSettings;
 import kr.fhmc.battleroyale.config.TeamMode;
 import kr.fhmc.battleroyale.display.BossBarDisplay;
@@ -58,6 +59,9 @@ import static kr.fhmc.battleroyale.util.Messages.ph;
  * 관리자 명령어·GUI와 이벤트 리스너는 모두 이 클래스를 통해 게임을 조작합니다.
  */
 public final class GameManager {
+    private final Crafting crafting;
+
+    public Crafting crafting() { return crafting; }
 
     private final BattleRoyalePlugin plugin;
     private final GameSettings settings;
@@ -102,6 +106,7 @@ public final class GameManager {
 
     public GameManager(BattleRoyalePlugin plugin, GameSettings settings, GameWorldManager worlds, StatsService stats) {
         this.plugin = plugin;
+        crafting = new Crafting(this);
         this.stats = stats;
         this.settings = settings;
         this.worlds = worlds;
@@ -259,6 +264,7 @@ public final class GameManager {
 
     private void beginPrep(World world, List<Location> spawns, List<Player> players, List<List<UUID>> layout) {
         participants.clear();
+        crafting.reset();
         deathLocations.clear();
         lastGameLocations.clear();
         outsideSeconds.clear();
@@ -456,6 +462,7 @@ public final class GameManager {
         transition(new LobbyPhase(this));
         worlds.deleteCurrent();
         participants.clear();
+        crafting.reset();
         deathLocations.clear();
         lastGameLocations.clear();
         outsideSeconds.clear();
@@ -571,6 +578,7 @@ public final class GameManager {
     public void equip(Player player) {
         settings.kit().apply(player, round().prepSeconds());
         modifiers.applyTo(player);
+        crafting.give(player);
     }
 
     /** 참가자를 탈락시킵니다. killer가 참가자면 처치 수가 올라갑니다. */

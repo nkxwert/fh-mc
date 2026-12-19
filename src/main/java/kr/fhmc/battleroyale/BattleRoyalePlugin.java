@@ -64,6 +64,7 @@ public final class BattleRoyalePlugin extends JavaPlugin {
 
         new AdminCommand(this, game, menus, presets).register();
         new StatsCommand(this, menus).register();
+        game.crafting().enable(menus);
         game.enable();
         leaderboards.start();
         getLogger().info("배틀로얄 플러그인이 활성화되었습니다.");
@@ -75,6 +76,7 @@ public final class BattleRoyalePlugin extends JavaPlugin {
             menus.closeAll();
         }
         if (game != null) {
+            game.crafting().disable();
             game.disable();
         }
         if (leaderboards != null) {
