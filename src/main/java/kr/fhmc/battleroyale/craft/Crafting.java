@@ -89,24 +89,27 @@ public final class Crafting implements Listener {
                     return 1;
                 })
                 .then(Commands.argument("id", StringArgumentType.word()).executes(ctx -> {
-                    if (ctx.getSource().getSender() instanceof Player p) {
-                        String token = StringArgumentType.getString(ctx, "id");
-                        for (Formula f : registered.values()) {
-                            if (("view_" + ledger.token(f)).equals(token)) {
-                                Guide guide = new Guide(p, 0);
-                                guide.detail = f;
-                                menus.open(guide);
-                                return 1;
-                            }
-                            if (ledger.token(f).equals(token)) {
-                                make(p, f);
-                                return 1;
-                            }
-                        }
-                        p.sendMessage(text("지난 경기의 추천입니다. /조합법 을 열어 주세요.", RED));
-                    }
+                    if (ctx.getSource().getSender() instanceof Player p)
+                        return follow(p, StringArgumentType.getString(ctx, "id"));
                     return 0;
                 })).build(), "조합법 도감 열기", List.of("recipesbr")));
+    }
+
+    int follow(Player p, String token) {
+        for (Formula f : registered.values()) {
+            if (("view_" + ledger.token(f)).equals(token)) {
+                Guide guide = new Guide(p, 0);
+                guide.detail = f;
+                menus.open(guide);
+                return 1;
+            }
+            if (ledger.token(f).equals(token)) {
+                make(p, f);
+                return 1;
+            }
+        }
+        p.sendMessage(text("지난 경기의 추천입니다. /조합법 을 열어 주세요.", RED));
+        return 0;
     }
 
     static ItemStack result(Formula f) {
@@ -198,11 +201,15 @@ public final class Crafting implements Listener {
         return recipe instanceof Keyed k ? registered.get(k.getKey()) : null;
     }
 
+    private boolean canCraft(Player p, Formula f) {
+        return active(p) && results.containsKey(f) && f.available(game.state().name())
+                && ledger.left(p.getUniqueId(), f) > 0;
+    }
+
     @EventHandler
     public void preview(PrepareItemCraftEvent e) {
         Formula f = find(e.getRecipe());
-        if (f != null && (!(e.getView().getPlayer() instanceof Player p)
-                || !active(p) || !f.available(game.state().name()) || ledger.left(p.getUniqueId(), f) <= 0))
+        if (f != null && (!(e.getView().getPlayer() instanceof Player p) || !canCraft(p, f)))
             e.getInventory().setResult(null);
     }
 
@@ -210,13 +217,20 @@ public final class Crafting implements Listener {
     public void table(CraftItemEvent e) {
         Formula f = find(e.getRecipe());
         if (f == null) return;
-        if (!(e.getWhoClicked() instanceof Player p) || !active(p) || !f.available(game.state().name())
+        if (!(e.getWhoClicked() instanceof Player p) || !canCraft(p, f)
                 || (e.getClick() != ClickType.LEFT && e.getClick() != ClickType.RIGHT)
                 || e.getAction() != InventoryAction.PICKUP_ALL
-                || !results.get(f).equals(e.getCurrentItem()) || !ledger.use(p.getUniqueId(), f)) {
+                || !results.get(f).equals(e.getCurrentItem())) {
             e.setCancelled(true);
             e.getWhoClicked().sendMessage(text("한도와 경기 상태를 확인하고 빈 커서로 한 번씩 제작하세요.", RED));
         }
+    }
+
+    /** 다른 리스너가 제작을 취소하면 횟수도 차감하지 않습니다. */
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void recordTableCraft(CraftItemEvent e) {
+        Formula f = find(e.getRecipe());
+        if (f != null) ledger.use(e.getWhoClicked().getUniqueId(), f);
     }
 
     @EventHandler
@@ -238,7 +252,7 @@ public final class Crafting implements Listener {
     }
 
     private void make(Player p, Formula f) {
-        if (!active(p) || !results.containsKey(f) || !f.available(game.state().name()) || ledger.left(p.getUniqueId(), f) <= 0) {
+        if (!canCraft(p, f)) {
             p.sendMessage(text("현재 제작할 수 없거나 제작 한도를 모두 사용했습니다.", RED));
             return;
         }
@@ -269,17 +283,26 @@ public final class Crafting implements Listener {
         Set<String> batch = pending.computeIfAbsent(id, k -> new HashSet<>());
         if (!batch.add(type) || batch.size() > 1) return;
         Bukkit.getScheduler().runTask(plugin, () -> {
-            if (!pending.remove(id, batch) || !active(p)) return;
+            if (pending.get(id) != batch) return;
+            pending.remove(id);
+            if (!active(p)) return;
             Map<String, Integer> stock = stock(p);
+            ItemStack[] items = p.getInventory().getStorageContents();
+            record Hint(Formula recipe, int missing, boolean ready) {}
             registered.values().stream()
                     .filter(f -> f.available(game.state().name()))
                     .filter(f -> f.needs().keySet().stream().anyMatch(t -> batch.contains(t) && stock.containsKey(t)))
-                    .sorted(Comparator.comparingInt(f -> f.missing(stock)))
-                    .filter(f -> ledger.suggest(id, f, f.missing(stock) == 0, Bukkit.getCurrentTick()))
-                    .limit(3).forEach(f -> {
-                        boolean ready = f.missing(stock) == 0 && fits(p.getInventory().getStorageContents(), f);
+                    .map(f -> {
+                        int missing = f.missing(stock);
+                        return new Hint(f, missing, missing == 0 && fits(items, f));
+                    })
+                    .sorted(Comparator.comparingInt(h -> h.ready() ? -1 : h.missing()))
+                    .filter(h -> ledger.suggest(id, h.recipe(), h.ready(), Bukkit.getCurrentTick()))
+                    .limit(3).forEach(h -> {
+                        Formula f = h.recipe();
+                        boolean ready = h.ready();
                         p.sendMessage(text("[추천] ", GOLD).append(text(f.name() + " ", WHITE))
-                                .append(text(ready ? "[바로 제작]" : f.missing(stock) == 0 ? "[도감 • 공간 부족]" : "[도감 • " + f.missing(stock) + "개 부족]",
+                                .append(text(ready ? "[바로 제작]" : h.missing() == 0 ? "[도감 • 공간 부족]" : "[도감 • " + h.missing() + "개 부족]",
                                         ready ? GREEN : YELLOW)
                                         .hoverEvent(Component.join(net.kyori.adventure.text.JoinConfiguration.newlines(), details(f, stock)))
                                         .clickEvent(ClickEvent.runCommand("/조합법 " + (ready ? "" : "view_") + ledger.token(f)))));

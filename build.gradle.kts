@@ -17,7 +17,9 @@ repositories {
 dependencies {
     compileOnly("io.papermc.paper:paper-api:$paperApiVersion")
 
-    testImplementation(platform("org.junit:junit-bom:5.13.4"))
+    testImplementation(platform("org.junit:junit-bom:6.1.3"))
+    testImplementation("org.mockbukkit.mockbukkit:mockbukkit-v26.3:4.134.1")
+    testImplementation("org.mockito:mockito-core:5.21.0")
     testImplementation("org.junit.jupiter:junit-jupiter")
     // 서버(Paper)에는 SQLite 드라이버가 들어 있으므로 테스트에서만 추가합니다.
     testImplementation("org.xerial:sqlite-jdbc:3.49.1.0")

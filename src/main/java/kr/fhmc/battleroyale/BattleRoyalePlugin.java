@@ -23,7 +23,7 @@ import org.bukkit.plugin.PluginManager;
 import org.bukkit.plugin.java.JavaPlugin;
 
 /** 플러그인 진입점: 각 구성 요소를 만들고 연결합니다. */
-public final class BattleRoyalePlugin extends JavaPlugin {
+public class BattleRoyalePlugin extends JavaPlugin {
 
     private GameManager game;
     private MenuManager menus;

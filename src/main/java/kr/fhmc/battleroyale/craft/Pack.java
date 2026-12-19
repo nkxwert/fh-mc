@@ -9,7 +9,12 @@ final class Pack {
     static Slot[] plan(List<Slot> slots, Formula f, int max) {
         Slot[] after = slots.toArray(Slot[]::new);
         Map<String, Integer> need = new HashMap<>(f.needs());
-        for (int i = 0; i < slots.size(); i++) {
+        // 작은 묶음부터 비워야 가방이 꽉 찼을 때도 결과물을 넣을 수 있습니다.
+        List<Integer> candidates = new ArrayList<>();
+        for (int i = 0; i < slots.size(); i++)
+            if (need.containsKey(slots.get(i).type)) candidates.add(i);
+        candidates.sort(Comparator.comparingInt(i -> slots.get(i).size));
+        for (int i : candidates) {
             Slot slot = slots.get(i);
             int count = Math.min(slot.size, need.getOrDefault(slot.type, 0));
             if (count > 0) {

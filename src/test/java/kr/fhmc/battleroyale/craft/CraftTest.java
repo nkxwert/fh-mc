@@ -53,6 +53,28 @@ class CraftTest {
         assertEquals(4, items.getFirst().size());
     }
 
+    @Test void fullInventoryUsesSmallStackRegardlessOfOrder() {
+        var items = new java.util.ArrayList<>(List.of(slot("A", 64), slot("B", 64), slot("A", 3)));
+        for (int i = 0; i < 3; i++) {
+            java.util.Collections.rotate(items, 1);
+            var after = Arrays.asList(Pack.plan(items, TEST, 64));
+            assertTrue(after.contains(slot("C", 4)));
+            assertTrue(after.contains(slot("A", 64)));
+            assertTrue(after.contains(slot("B", 63)));
+        }
+    }
+
+    @Test void previousServerLinksExpire() {
+        assertNotEquals(new RoundLedger().token(TEST), new RoundLedger().token(TEST));
+    }
+
+    @Test void allOnlyIncludesPlayablePhases() {
+        assertFalse(TEST.available("LOBBY"));
+        assertFalse(TEST.available("END"));
+        assertTrue(TEST.available("PREP"));
+        assertTrue(TEST.available("KILL"));
+    }
+
     @Test void missingAndDoubleClick() {
         assertEquals(2, TEST.missing(Map.of("A", 1, "B", 7)));
         var made = Pack.plan(List.of(slot("A", 3), slot("B", 1)), TEST, 64);

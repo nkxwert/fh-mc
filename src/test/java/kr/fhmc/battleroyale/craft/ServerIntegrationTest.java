@@ -1,0 +1,374 @@
+package kr.fhmc.battleroyale.craft;
+
+import kr.fhmc.battleroyale.BattleRoyalePlugin;
+import kr.fhmc.battleroyale.game.GameManager;
+import kr.fhmc.battleroyale.game.GameState;
+import kr.fhmc.battleroyale.gui.MenuListener;
+import kr.fhmc.battleroyale.gui.MenuManager;
+import kr.fhmc.battleroyale.config.GameSettings;
+import kr.fhmc.battleroyale.world.GameWorldManager;
+import org.bukkit.*;
+import org.bukkit.entity.Player;
+import org.bukkit.event.block.Action;
+import org.bukkit.event.player.PlayerInteractEvent;
+import org.bukkit.inventory.*;
+import org.bukkit.event.inventory.*;
+import org.bukkit.event.entity.EntityPickupItemEvent;
+import org.bukkit.event.entity.EntityDamageByEntityEvent;
+import org.bukkit.event.entity.EntityDamageEvent;
+import kr.fhmc.battleroyale.listener.CombatListener;
+import kr.fhmc.battleroyale.game.RoundConfig;
+import kr.fhmc.battleroyale.game.TeamManager;
+import org.bukkit.potion.PotionEffectType;
+import org.bukkit.util.Vector;
+import org.mockbukkit.mockbukkit.ServerMock;
+import org.mockbukkit.mockbukkit.entity.PlayerMock;
+import static org.mockito.Mockito.*;
+import org.junit.jupiter.api.*;
+import org.mockbukkit.mockbukkit.MockBukkit;
+import static org.junit.jupiter.api.Assertions.*;
+
+public class ServerIntegrationTest {
+    private ServerMock server;
+    private Harness plugin;
+    private PlayerMock player;
+
+    /** 스코어보드와 월드 생성은 제외하고 실제 조합법 등록, 메뉴, 이벤트 처리를 실행합니다. */
+    public static class Harness extends BattleRoyalePlugin {
+        public GameManager match;
+        public Crafting crafting;
+        public MenuManager menus;
+
+        @Override public void onEnable() {
+            match = mock(GameManager.class);
+            when(match.plugin()).thenReturn(this);
+            when(match.state()).thenReturn(GameState.PREP);
+            when(match.isAliveParticipant(any(Player.class))).thenReturn(true);
+            var worlds = mock(GameWorldManager.class);
+            when(worlds.isGameWorld(any(World.class))).thenReturn(true);
+            when(match.worlds()).thenReturn(worlds);
+            crafting = new Crafting(match);
+            when(match.crafting()).thenReturn(crafting);
+            getServer().getPluginManager().registerEvents(new MenuListener(), this);
+            menus = new MenuManager(this, match, new GameSettings(this));
+            crafting.enable(menus);
+        }
+        @Override public void onDisable() {
+            if (crafting != null) crafting.disable();
+        }
+    }
+
+    @AfterEach void stop() { MockBukkit.unmock(); }
+
+    @BeforeEach void setup() {
+        server = MockBukkit.mock();
+        server.addSimpleWorld("world");
+        plugin = MockBukkit.load(Harness.class);
+        player = server.addPlayer();
+        player.setGameMode(GameMode.SURVIVAL);
+    }
+
+    @Test void startup() {
+        assertEquals(27, plugin.crafting.store().entries().size());
+        for (var f : plugin.crafting.store().entries()) {
+            Recipe r = server.getRecipe(new NamespacedKey(plugin, "craft_" + f.id()));
+            assertNotNull(r, f.id());
+            assertEquals(Material.valueOf(f.result()), r.getResult().getType());
+            assertEquals(!f.abilities().isEmpty(), plugin.crafting.marked(r.getResult()));
+        }
+    }
+
+    private Recipe recipe(String id) {
+        return server.getRecipe(new NamespacedKey(plugin, "craft_" + id));
+    }
+
+    private void use(ItemStack held) {
+        player.getInventory().setItemInMainHand(held);
+        server.getPluginManager().callEvent(new PlayerInteractEvent(player, Action.RIGHT_CLICK_AIR,
+                held, null, org.bukkit.block.BlockFace.SELF, EquipmentSlot.HAND));
+    }
+
+    private void openBook() {
+        plugin.crafting.give(player);
+        assertTrue(player.getInventory().contains(Material.BOOK));
+        use(player.getInventory().getItem(player.getInventory().first(Material.BOOK)));
+        server.getScheduler().performTicks(2);
+        assertEquals(45, player.getOpenInventory().getTopInventory().getSize());
+    }
+
+    private void click(int slot) {
+        var event = new InventoryClickEvent(player.getOpenInventory(), InventoryType.SlotType.CONTAINER,
+                slot, ClickType.LEFT, InventoryAction.PICKUP_ALL);
+        server.getPluginManager().callEvent(event);
+        assertTrue(event.isCancelled());
+    }
+
+    private void supplyCoal() {
+        player.getInventory().addItem(ItemStack.of(Material.STICK, 3), ItemStack.of(Material.COBBLESTONE, 2));
+    }
+
+    @Test void guideConsumesOnce() {
+        openBook();
+        supplyCoal();
+        click(0);
+        click(0);
+        assertTrue(player.getInventory().contains(Material.CHARCOAL, 4));
+        assertFalse(player.getInventory().contains(Material.CHARCOAL, 5));
+        assertFalse(player.getInventory().contains(Material.STICK));
+    }
+
+    @Test void guideBlocksPausedSpectatorAndFrozen() {
+        openBook();
+        supplyCoal();
+        when(plugin.match.isPaused()).thenReturn(true);
+        click(0);
+        when(plugin.match.isPaused()).thenReturn(false);
+        player.setGameMode(GameMode.SPECTATOR);
+        click(0);
+        player.setGameMode(GameMode.SURVIVAL);
+        when(plugin.match.isFrozen(player.getUniqueId())).thenReturn(true);
+        click(0);
+        assertTrue(player.getInventory().contains(Material.STICK, 3));
+        assertFalse(player.getInventory().contains(Material.CHARCOAL));
+    }
+
+    @Test void armorAndDash() {
+        openBook();
+        player.getInventory().setHelmet(recipe("cave_helm").getResult());
+        server.getScheduler().performTicks(20);
+        assertTrue(player.hasPotionEffect(PotionEffectType.NIGHT_VISION));
+        var quill = recipe("wind_quill").getResult();
+        use(quill);
+        assertTrue(player.getVelocity().length() > 0);
+        player.setVelocity(new Vector());
+        use(quill);
+        assertEquals(0.0, player.getVelocity().length());
+        plugin.crafting.reset();
+        use(quill);
+        assertTrue(player.getVelocity().length() > 0);
+    }
+
+    private String recommendation() {
+        var item = player.getWorld().dropItem(player.getLocation(), ItemStack.of(Material.COBBLESTONE));
+        server.getPluginManager().callEvent(new EntityPickupItemEvent(player, item, 0));
+        server.getScheduler().performTicks(2);
+        // 조약돌은 급속 제철에도 쓰이므로 같은 틱의 추천을 모두 확인합니다.
+        String coal = null;
+        for (var message = player.nextComponentMessage(); message != null; message = player.nextComponentMessage()) {
+            if (message.children().isEmpty()) continue;
+            var click = message.children().getLast().clickEvent();
+            if (click == null) continue;
+            var payload = assertInstanceOf(net.kyori.adventure.text.event.ClickEvent.Payload.Text.class, click.payload());
+            if (payload.value().endsWith("_coal")) {
+                assertTrue(payload.value().startsWith("/조합법 "));
+                coal = payload.value().split(" ")[1];
+            }
+        }
+        assertNotNull(coal);
+        return coal;
+    }
+
+    @Test void pickupToChatAndRoundReset() {
+        supplyCoal();
+        String token = recommendation();
+        assertEquals(1, plugin.crafting.follow(player, token));
+        assertTrue(player.getInventory().contains(Material.CHARCOAL, 4));
+        plugin.crafting.reset();
+        supplyCoal();
+        assertEquals(0, plugin.crafting.follow(player, token));
+        assertTrue(player.getInventory().contains(Material.STICK, 3));
+    }
+
+    @Test void tableLimitSharedWithChat() {
+        var event = mock(CraftItemEvent.class);
+        Recipe recipe = recipe("coal");
+        when(event.getRecipe()).thenReturn(recipe);
+        when(event.getWhoClicked()).thenReturn(player);
+        when(event.getClick()).thenReturn(ClickType.LEFT);
+        when(event.getAction()).thenReturn(InventoryAction.PICKUP_ALL);
+        when(event.getCurrentItem()).thenReturn(recipe.getResult());
+        supplyCoal();
+        String token = recommendation();
+        for (int i = 0; i < 4; i++) {
+            plugin.crafting.table(event);
+            verify(event, never()).setCancelled(true);
+            plugin.crafting.recordTableCraft(event);
+        }
+        plugin.crafting.follow(player, token);
+        assertTrue(player.getInventory().contains(Material.STICK, 3));
+        plugin.crafting.table(event);
+        verify(event).setCancelled(true);
+    }
+
+    @Test void adminEditAndDisable() throws Exception {
+        when(plugin.match.state()).thenReturn(GameState.LOBBY);
+        player.setOp(true);
+        plugin.menus.open(new RecipeMenu(plugin.menus, player));
+        server.getScheduler().performTicks(2);
+        click(0);
+        server.getScheduler().performTicks(2);
+        click(34);
+        server.getScheduler().performTicks(2);
+        click(49);
+        server.getScheduler().performTicks(2);
+        assertFalse(plugin.crafting.store().entries().getFirst().enabled());
+        assertNull(recipe("coal"));
+        assertNotNull(recipe("iron"));
+    }
+
+    @Test void phaseSwitchWhileGuideIsOpen() {
+        openBook();
+        var f = plugin.crafting.store().entries().get(21);
+        assertEquals("forge_pick", f.id());
+        f.needs().forEach((type, count) -> player.getInventory().addItem(ItemStack.of(Material.valueOf(type), count)));
+        when(plugin.match.state()).thenReturn(GameState.KILL);
+        click(21);
+        assertFalse(player.getInventory().contains(Material.IRON_PICKAXE));
+        assertTrue(player.getInventory().contains(Material.FURNACE));
+    }
+
+    @Test void fullPackAndHintRecovery() {
+        var bag = player.getInventory();
+        for (int i = 0; i < bag.getStorageContents().length; i++) bag.setItem(i, ItemStack.of(Material.STONE, 64));
+        bag.setItem(0, ItemStack.of(Material.STICK, 64));
+        bag.setItem(1, ItemStack.of(Material.COBBLESTONE, 64));
+        assertTrue(recommendation().startsWith("view_"));
+        bag.setItem(35, ItemStack.of(Material.STICK, 3));
+        String token = recommendation();
+        assertFalse(token.startsWith("view_"));
+        plugin.crafting.follow(player, token);
+        assertEquals(64, bag.getItem(0).getAmount());
+        assertEquals(62, bag.getItem(1).getAmount());
+        assertEquals(Material.CHARCOAL, bag.getItem(35).getType());
+    }
+
+    @Test void renamedFeatherCannotDash() {
+        var copy = ItemStack.of(Material.FEATHER);
+        copy.editMeta(meta -> meta.displayName(recipe("wind_quill").getResult().getItemMeta().displayName()));
+        player.setVelocity(new Vector());
+        use(copy);
+        assertEquals(0.0, player.getVelocity().length());
+    }
+
+    @Test void cancelledAndBulkTableCraftsDoNotSpendLimit() {
+        openBook();
+        var event = mock(CraftItemEvent.class);
+        when(event.getRecipe()).thenReturn(recipe("coal"));
+        when(event.getWhoClicked()).thenReturn(player);
+        when(event.getHandlers()).thenReturn(InventoryClickEvent.getHandlerList());
+        when(event.getClick()).thenReturn(ClickType.SHIFT_LEFT);
+        when(event.getAction()).thenReturn(InventoryAction.MOVE_TO_OTHER_INVENTORY);
+        var cancelled = new java.util.concurrent.atomic.AtomicBoolean(true);
+        when(event.isCancelled()).thenAnswer(i -> cancelled.get());
+        doAnswer(i -> { cancelled.set(i.getArgument(0)); return null; }).when(event).setCancelled(anyBoolean());
+        player.closeInventory();
+        player.openInventory(Bukkit.createInventory(null, 9));
+        when(event.getView()).thenReturn(player.getOpenInventory());
+        server.getPluginManager().callEvent(event);
+        cancelled.set(false);
+        server.getPluginManager().callEvent(event);
+        assertTrue(cancelled.get());
+        use(player.getInventory().getItemInMainHand());
+        server.getScheduler().performTicks(2);
+        for (int i = 0; i < 4; i++) {
+            supplyCoal();
+            click(0);
+        }
+        assertTrue(player.getInventory().contains(Material.CHARCOAL, 16));
+    }
+
+    @Test void combatRulesAndDrain() throws Exception {
+        plugin.crafting.store().change(plugin.crafting.store().revision(),
+            y -> y.set("blood_edge.abilities.slot1.chance", 100), plugin.crafting::install);
+        var victim = server.addPlayer();
+        victim.setGameMode(GameMode.SURVIVAL);
+        player.getInventory().setItemInMainHand(recipe("blood_edge").getResult());
+        player.setHealth(10);
+        when(plugin.match.round()).thenReturn(mock(RoundConfig.class));
+        var teams = mock(TeamManager.class);
+        when(plugin.match.teams()).thenReturn(teams);
+        when(plugin.match.isTeamGame()).thenReturn(true);
+        when(teams.sameTeam(any(), any())).thenReturn(true);
+        server.getPluginManager().registerEvents(new CombatListener(plugin.match), plugin);
+        hit(victim);
+        assertEquals(10, player.getHealth());
+        when(plugin.match.state()).thenReturn(GameState.KILL);
+        hit(victim);
+        assertEquals(10, player.getHealth());
+        when(teams.sameTeam(any(), any())).thenReturn(false);
+        hit(victim);
+        assertEquals(12, player.getHealth());
+        hit(victim);
+        assertEquals(12, player.getHealth());
+    }
+
+    @Test void arrowUsesFiringWeaponAndArmorReducesDamage() throws Exception {
+        plugin.crafting.store().change(plugin.crafting.store().revision(), y -> {
+            y.set("frost_string.abilities.slot1.chance", 100);
+            y.set("guard_plate.abilities.slot1.chance", 100);
+        }, plugin.crafting::install);
+        when(plugin.match.state()).thenReturn(GameState.KILL);
+        when(plugin.match.round()).thenReturn(mock(RoundConfig.class));
+        var victim = server.addPlayer();
+        victim.setGameMode(GameMode.SURVIVAL);
+        victim.getInventory().setChestplate(recipe("guard_plate").getResult());
+        var arrow = mock(org.bukkit.entity.AbstractArrow.class);
+        var bow = recipe("frost_string").getResult();
+        when(arrow.getWeapon()).thenReturn(bow);
+        player.getInventory().setItemInMainHand(ItemStack.of(Material.STICK));
+        var event = hit(victim, arrow);
+        verify(event).setDamage(2.0);
+        assertTrue(victim.hasPotionEffect(PotionEffectType.SLOWNESS));
+    }
+
+    @Test void miningConvertsRawIron() {
+        player.getInventory().setItemInMainHand(recipe("forge_pick").getResult());
+        var drop = player.getWorld().dropItem(player.getLocation(), ItemStack.of(Material.RAW_IRON));
+        var e = mock(org.bukkit.event.block.BlockDropItemEvent.class);
+        var block = mock(org.bukkit.block.BlockState.class);
+        when(block.getType()).thenReturn(Material.IRON_ORE);
+        when(e.getBlockState()).thenReturn(block);
+        when(e.getPlayer()).thenReturn(player);
+        when(e.getItems()).thenReturn(java.util.List.of(drop));
+        when(e.getHandlers()).thenReturn(org.bukkit.event.block.BlockDropItemEvent.getHandlerList());
+        server.getPluginManager().callEvent(e);
+        assertEquals(Material.IRON_INGOT, drop.getItemStack().getType());
+        assertTrue(drop.getItemStack().getAmount() == 1 || drop.getItemStack().getAmount() == 2);
+    }
+
+    @Test void killBonusRespectsCooldown() {
+        when(plugin.match.state()).thenReturn(GameState.KILL);
+        when(plugin.match.round()).thenReturn(mock(RoundConfig.class));
+        player.setHealth(10);
+        player.getInventory().setItemInMainHand(recipe("victor_axe").getResult());
+        var source = mock(org.bukkit.damage.DamageSource.class);
+        when(source.getCausingEntity()).thenReturn(player);
+        when(source.getDirectEntity()).thenReturn(player);
+        var e = mock(org.bukkit.event.entity.PlayerDeathEvent.class);
+        when(e.getHandlers()).thenReturn(org.bukkit.event.entity.PlayerDeathEvent.getHandlerList());
+        when(e.getDamageSource()).thenReturn(source);
+        var victim = server.addPlayer();
+        when(e.getPlayer()).thenReturn(victim);
+        server.getPluginManager().callEvent(e);
+        server.getPluginManager().callEvent(e);
+        assertEquals(13, player.getHealth());
+    }
+
+    private void hit(Player victim) { hit(victim, player); }
+
+    private EntityDamageByEntityEvent hit(Player victim, org.bukkit.entity.Entity direct) {
+        var event = mock(EntityDamageByEntityEvent.class);
+        var source = mock(org.bukkit.damage.DamageSource.class);
+        when(source.getCausingEntity()).thenReturn(player);
+        when(event.getDamageSource()).thenReturn(source);
+        when(event.getDamager()).thenReturn(direct);
+        when(event.getDamage()).thenReturn(4.0);
+        when(event.getEntity()).thenReturn(victim);
+        when(event.getFinalDamage()).thenReturn(4.0);
+        when(event.getCause()).thenReturn(direct == player ? EntityDamageEvent.DamageCause.ENTITY_ATTACK
+                : EntityDamageEvent.DamageCause.PROJECTILE);
+        when(event.getHandlers()).thenReturn(EntityDamageEvent.getHandlerList());
+        server.getPluginManager().callEvent(event);
+        return event;
+    }
+}

@@ -13,7 +13,8 @@ record Formula(String id, String name, int limit, String result, int amount,
     }
 
     boolean available(String state) {
-        return enabled && (phase.equals("ALL") || phase.equals(state));
+        return enabled && ("PREP".equals(state) || "KILL".equals(state))
+                && (phase.equals("ALL") || phase.equals(state));
     }
 
     static Map<String, Integer> counts(List<String> grid) {

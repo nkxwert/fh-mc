@@ -5,10 +5,10 @@ import java.util.*;
 final class RoundLedger {
     private final Map<UUID, Map<String, Integer>> used = new HashMap<>();
     private final Map<UUID, Map<String, Long>> hints = new HashMap<>();
-    private int round;
+    private UUID round = UUID.randomUUID();
 
     void reset() {
-        round++;
+        round = UUID.randomUUID();
         used.clear();
         hints.clear();
     }
