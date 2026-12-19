@@ -1,0 +1,88 @@
+# 0.5.0 신규 조합법. 첫 적용 때만 서버의 recipes.yml에 추가됩니다.
+blood_edge:
+  name: 흡혈의 검
+  category: 무기
+  description: 근접 공격으로 잃은 체력을 최대 한 하트 회복합니다.
+  result: IRON_SWORD
+  limit: 1
+  enchant: sharpness
+  level: 1
+  ingredients: {IRON_INGOT: 2, STICK: 1, DIAMOND: 1, GOLD_INGOT: 2, REDSTONE: 2}
+  abilities:
+    slot1: {trigger: ATTACK, effect: DRAIN, chance: 25, power: 2, cooldown: 6}
+frost_string:
+  name: 서릿줄 활
+  category: 무기
+  description: 화살이 명중하면 잠시 상대의 발을 늦춥니다.
+  result: BOW
+  limit: 1
+  ingredients: {STICK: 3, STRING: 3, LAPIS_LAZULI: 2, GOLD_INGOT: 1}
+  abilities:
+    slot1: {trigger: SHOT, effect: SLOWNESS, chance: 35, power: 1, duration: 3, cooldown: 8}
+victor_axe:
+  name: 승전의 도끼
+  category: 무기
+  description: 이 도끼로 상대를 직접 처치하면 한 하트 반을 회복합니다.
+  result: IRON_AXE
+  limit: 1
+  ingredients: {IRON_INGOT: 3, STICK: 2, GOLD_INGOT: 2, APPLE: 1, LAPIS_LAZULI: 1}
+  abilities:
+    slot1: {trigger: KILL, effect: HEAL, power: 3, cooldown: 20}
+forge_pick:
+  name: 용광로 곡괭이
+  category: 도구
+  description: 광물 시간에 제작합니다. 자동 제련과 광물 추가 획득 기회가 있습니다.
+  phase: PREP
+  result: IRON_PICKAXE
+  limit: 1
+  enchant: efficiency
+  level: 2
+  ingredients: {IRON_INGOT: 3, STICK: 2, FURNACE: 1, COAL: 2, REDSTONE: 1}
+  abilities:
+    slot1: {trigger: MINE, effect: SMELT, cooldown: 0}
+    slot2: {trigger: MINE, effect: EXTRA, chance: 15, power: 1, cooldown: 5}
+wind_quill:
+  name: 바람의 깃털
+  category: 특수
+  description: 주 손에 들고 우클릭하면 전방으로 짧게 돌진합니다.
+  result: FEATHER
+  limit: 1
+  ingredients: {FEATHER: 3, SUGAR: 2, REDSTONE: 2, GOLD_INGOT: 1}
+  abilities:
+    slot1: {trigger: USE, effect: DASH, power: 3, cooldown: 15}
+clear_charm:
+  name: 청명 부적
+  category: 회복
+  description: 주 손에 들고 우클릭하면 중독과 구속 및 화상을 제거합니다.
+  result: AMETHYST_SHARD
+  limit: 1
+  ingredients: {GLASS: 2, LAPIS_LAZULI: 3, GOLD_INGOT: 2, SUGAR: 1}
+  abilities:
+    slot1: {trigger: USE, effect: CLEANSE, cooldown: 30}
+guard_plate:
+  name: 파수꾼의 흉갑
+  category: 방어구
+  description: 피격 시 방어 계산 전 피해를 2만큼 줄일 기회가 있습니다.
+  result: IRON_CHESTPLATE
+  limit: 1
+  ingredients: {IRON_INGOT: 7, DIAMOND: 1, GOLD_INGOT: 1}
+  abilities:
+    slot1: {trigger: HURT, effect: REDUCE, chance: 30, power: 2, cooldown: 8}
+cave_helm:
+  name: 땅속별 투구
+  category: 방어구
+  description: 착용 중 야간 투시를 유지해 어두운 동굴을 밝힙니다.
+  result: IRON_HELMET
+  limit: 1
+  ingredients: {IRON_INGOT: 5, TORCH: 2, LAPIS_LAZULI: 2}
+  abilities:
+    slot1: {trigger: WEAR, effect: NIGHT_VISION, duration: 13, cooldown: 2}
+escape_steps:
+  name: 탈출의 장화
+  category: 방어구
+  description: 상대에게 맞으면 잠깐 빨라져 거리를 벌릴 수 있습니다.
+  result: IRON_BOOTS
+  limit: 1
+  ingredients: {IRON_INGOT: 4, SUGAR: 2, FEATHER: 2, REDSTONE: 1}
+  abilities:
+    slot1: {trigger: HURT, effect: SPEED, chance: 40, power: 1, duration: 3, cooldown: 15}

@@ -27,6 +27,38 @@ final class RecipeStore {
     int revision() { return revision; }
     List<Formula> entries() { return entries; }
 
+    /** 관리자 설정이 우선입니다. 한 번 적용한 뒤에는 삭제된 항목도 복원하지 않습니다. */
+    List<String> addSpecials(String defaults, boolean fresh, Consumer<List<Formula>> apply) throws Exception {
+        Path marker = path.resolveSibling("recipes-v0.5.applied");
+        if (!fresh && Files.exists(marker)) {
+            apply.accept(entries);
+            return List.of();
+        }
+        var yaml = new YamlConfiguration();
+        yaml.loadFromString(defaults);
+        var bundled = Formula.read(yaml);
+        List<String> skipped = new ArrayList<>();
+        List<String> additions = new ArrayList<>();
+        for (Formula f : bundled) {
+            if (entries.stream().anyMatch(old -> old.id().equals(f.id()) || old.needs().equals(f.needs())))
+                skipped.add(f.id());
+            else additions.add(f.id());
+        }
+        if (additions.isEmpty()) {
+            apply.accept(entries);
+        } else {
+            if (!fresh) {
+                Path backup = path.resolveSibling("recipes-before-v0.5.yml.bak");
+                if (!Files.exists(backup)) Files.copy(path, backup);
+            }
+            change(revision, next -> {
+                for (String id : additions) next.set(id, yaml.getConfigurationSection(id));
+            }, apply);
+        }
+        Files.writeString(marker, "0.5.0\n");
+        return List.copyOf(skipped);
+    }
+
     void change(int expected, Consumer<YamlConfiguration> edit, Consumer<List<Formula>> apply) throws Exception {
         if (revision != expected || !Files.readString(path).equals(source))
             throw new IllegalStateException("다른 변경이 있습니다. 메뉴를 다시 열거나 외부 변경 시 서버를 재시작하세요.");

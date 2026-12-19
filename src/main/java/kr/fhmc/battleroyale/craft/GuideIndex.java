@@ -20,7 +20,13 @@ final class GuideIndex {
 
     static List<Formula> filter(Collection<Formula> all, String category, boolean readyOnly,
                                 Predicate<Formula> ready) {
+        return filter(all, category, readyOnly, false, ready);
+    }
+
+    static List<Formula> filter(Collection<Formula> all, String category, boolean readyOnly,
+                                boolean abilityOnly, Predicate<Formula> ready) {
         return all.stream().filter(Formula::enabled)
+                .filter(f -> !abilityOnly || !f.abilities().isEmpty())
                 .filter(f -> category.isEmpty() || category.equals(f.category()))
                 .filter(f -> !readyOnly || ready.test(f)).toList();
     }

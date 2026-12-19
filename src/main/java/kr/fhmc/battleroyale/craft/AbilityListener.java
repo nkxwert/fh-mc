@@ -52,6 +52,7 @@ final class AbilityListener implements Listener {
         recipes.put(f.id(), f);
         item.editMeta(meta -> {
             meta.getPersistentDataContainer().set(key, PersistentDataType.STRING, f.id());
+            if (!meta.hasDisplayName()) meta.displayName(text(f.name(), AQUA));
             List<Component> lore = meta.hasLore() ? new ArrayList<>(meta.lore()) : new ArrayList<>();
             for (Ability a : f.abilities()) lore.add(text(a.summary(), AQUA));
             meta.lore(lore);
@@ -158,6 +159,11 @@ final class AbilityListener implements Listener {
             if (a.trigger() != trigger) continue;
             if (adjustDamage != (a.effect() == Ability.Effect.DAMAGE || a.effect() == Ability.Effect.REDUCE)) continue;
             var id = new AbilityClock.Key(p.getUniqueId(), f.id(), i);
+            if (a.effect() == Ability.Effect.CLEANSE && !p.hasPotionEffect(PotionEffectType.POISON)
+                    && !p.hasPotionEffect(PotionEffectType.SLOWNESS) && p.getFireTicks() <= 0) {
+                if (trigger == USE) p.sendActionBar(text("해제할 중독, 구속, 화상이 없습니다.", GRAY));
+                continue;
+            }
             if (!clock.activate(id, a, ThreadLocalRandom.current().nextInt(100))) {
                 if (trigger == USE) p.sendActionBar(text(a.effect().label + " • " +
                         (clock.seconds(id) > 0 ? clock.seconds(id) + "초 남음" : "발동 실패"), YELLOW));

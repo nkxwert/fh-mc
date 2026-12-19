@@ -59,10 +59,18 @@ public final class Crafting implements Listener {
     public void enable(MenuManager menus) {
         this.menus = menus;
         File file = new File(plugin.getDataFolder(), "recipes.yml");
-        if (!file.exists()) plugin.saveResource("recipes.yml", false);
+        boolean fresh = !file.exists();
+        if (fresh) plugin.saveResource("recipes.yml", false);
         try {
             store = new RecipeStore(file.toPath());
-            install(store.entries());
+            try (var resource = Objects.requireNonNull(plugin.getResource("special-recipes.yml"))) {
+                var skipped = store.addSpecials(new String(resource.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8),
+                        fresh, this::install);
+                if (!skipped.isEmpty()) plugin.getLogger().warning("기존 ID 또는 재료와 겹쳐 생략한 특수 조합법: " + skipped);
+            } catch (Exception upgrade) {
+                plugin.getLogger().warning("특수 조합법 업데이트 실패. 현재 설정을 사용합니다. " + upgrade);
+                install(store.entries());
+            }
         } catch (Exception ex) {
             store = null;
             disable();
@@ -305,6 +313,7 @@ public final class Crafting implements Listener {
         private int page;
         private String category = "";
         private boolean readyOnly;
+        private boolean abilityOnly;
         private Formula detail;
 
         Guide(Player p, int page) {
@@ -393,7 +402,7 @@ public final class Crafting implements Listener {
             registered.values().stream().map(Formula::category).distinct().filter(s -> !s.isBlank()).forEach(categories::add);
             if (!categories.contains(category)) category = "";
             Map<Formula, String> reasons = new HashMap<>();
-            List<Formula> list = GuideIndex.filter(registered.values(), category, readyOnly,
+            List<Formula> list = GuideIndex.filter(registered.values(), category, readyOnly, abilityOnly,
                     f -> reasons.computeIfAbsent(f, key -> status(key, stock, items)).isEmpty());
             int last = GuideIndex.lastPage(list.size());
             page = Math.min(page, last);
@@ -405,6 +414,7 @@ public final class Crafting implements Listener {
             if (list.isEmpty()) button(13, Material.BARRIER, "조건에 맞는 조합법 없음 • 필터 초기화", () -> {
                 category = "";
                 readyOnly = false;
+                abilityOnly = false;
             });
             ItemStack selector = ItemStack.of(Material.BOOKSHELF);
             selector.editMeta(meta -> {
@@ -416,6 +426,11 @@ public final class Crafting implements Listener {
                 category = click.isShiftClick() ? "" : categories.get(Math.floorMod(next, categories.size()));
                 page = 0;
                 refreshSoon();
+            });
+            button(39, abilityOnly ? Material.ENCHANTED_BOOK : Material.WRITABLE_BOOK,
+                    abilityOnly ? "능력 아이템만 표시 중 • 해제" : "능력 아이템만 보기", () -> {
+                abilityOnly = !abilityOnly;
+                page = 0;
             });
             button(42, readyOnly ? Material.LIME_DYE : Material.GRAY_DYE,
                     readyOnly ? "제작 가능만 표시 중 • 전체 보기" : "전체 표시 중 • 제작 가능만 보기", () -> {
