@@ -109,6 +109,7 @@ public final class GameManager {
     private BukkitTask respawnTicker;
     private static final class Countdown {
         int ticks;
+        boolean direct;
         Countdown(int seconds) { ticks = seconds * 20; }
     }
 
@@ -139,22 +140,40 @@ public final class GameManager {
                 if (left%20==0) player.sendActionBar(Messages.mm("<green>부활까지 "+left/20+"초"));
                 continue;
             }
-            Location target=starts.get(id);
-            World world=worlds.current();
-            if (!world.getWorldBorder().isInside(target) || !target.getBlock().isPassable()
-                    || !target.clone().add(0,1,0).getBlock().isPassable()
-                    || !target.clone().subtract(0,1,0).getBlock().getType().isSolid()) {
-                target=world.getHighestBlockAt(0,0,HeightMap.MOTION_BLOCKING_NO_LEAVES).getLocation().add(.5,1,.5);
-            }
-            if (!player.teleport(target)) continue;
-            respawns.remove(id);
-            part.revive();
-            part.markOnline();
-            boolean kept = retention.consume(id);
-            prepare(player, kept);
-            equip(player, kept);
-            player.setNoDamageTicks(20);
+            if (player.teleport(respawnPoint(id))) completeRespawn(player, part, timer);
         }
+    }
+
+    private Location respawnPoint(UUID id) {
+        Location target = starts.get(id);
+        World world = worlds.current();
+        if (target != null && world.getWorldBorder().isInside(target) && target.getBlock().isPassable()
+                && target.clone().add(0, 1, 0).getBlock().isPassable()
+                && target.clone().subtract(0, 1, 0).getBlock().getType().isSolid()) {
+            return target.clone();
+        }
+        return world.getHighestBlockAt(0, 0, HeightMap.MOTION_BLOCKING_NO_LEAVES)
+                .getLocation().add(.5, 1, .5);
+    }
+
+    /** Paper가 새 플레이어 상태를 적용한 직후 한 번만 지급한다. */
+    public void afterRespawn(Player player) {
+        UUID id = player.getUniqueId();
+        Countdown timer = respawns.get(id);
+        if (timer == null || !timer.direct) return;
+        timer.direct = false;
+        completeRespawn(player, participants.get(id), timer);
+    }
+
+    private void completeRespawn(Player player, Participant part, Countdown timer) {
+        if (!state().isRunning() || paused || part == null || part.alive() || !player.isOnline()
+                || participants.get(part.id()) != part || !respawns.remove(part.id(), timer)) return;
+        part.revive();
+        part.markOnline();
+        boolean kept = retention.consume(part.id());
+        prepare(player, kept);
+        equip(player, kept);
+        player.setNoDamageTicks(20);
     }
 
     public GameManager(BattleRoyalePlugin plugin, GameSettings settings, GameWorldManager worlds, StatsService stats) {
@@ -951,7 +970,7 @@ public final class GameManager {
         retention.onDeath(event, round.mode());
         if (round.mode().on(Flag.RESPAWN)) {
             part.eliminate(0,System.currentTimeMillis());
-            respawns.put(part.id(), new Countdown(round.mode().delay()));
+            respawns.put(part.id(), new Countdown(round.mode().respawnDelay()));
             event.getDrops().clear();
             event.setDroppedExp(0);
             Player killer=player.getKiller();
@@ -984,9 +1003,19 @@ public final class GameManager {
         }
         Participant dead = participant(player.getUniqueId());
         Location death = deathLocations.remove(player.getUniqueId());
-        event.setRespawnLocation(death != null && worlds.isGameWorld(death.getWorld()) ? death : spectatorSpawn());
+        Countdown timer = respawns.get(player.getUniqueId());
+        boolean direct = timer != null && dead != null && !dead.alive() && state().isRunning()
+                && !paused && round.mode().instantRespawn();
+        if (direct) {
+            timer.direct = true;
+            event.setRespawnLocation(respawnPoint(dead.id()));
+        } else {
+            event.setRespawnLocation(death != null && worlds.isGameWorld(death.getWorld()) ? death : spectatorSpawn());
+        }
+        // 즉시 부활 성공 시 대기열에서 제거된다. 일시정지와 일반 부활만 관전으로 전환한다.
         Bukkit.getScheduler().runTask(plugin, () -> {
-            if (player.isOnline() && state()!=GameState.LOBBY && participant(player.getUniqueId())==dead && (dead==null || !dead.alive())) {
+            if (player.isOnline() && state()!=GameState.LOBBY && participant(player.getUniqueId())==dead
+                    && respawns.get(player.getUniqueId()) == timer && (dead==null || !dead.alive())) {
                 makeSpectator(player);
             }
         });

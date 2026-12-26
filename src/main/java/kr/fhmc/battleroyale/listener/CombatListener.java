@@ -69,6 +69,11 @@ public final class CombatListener implements Listener {
         game.handleRespawn(event);
     }
 
+    @EventHandler
+    public void afterRespawn(com.destroystokyo.paper.event.player.PlayerPostRespawnEvent event) {
+        game.afterRespawn(event.getPlayer());
+    }
+
     /** 게임 월드의 포탈: 지옥 허용이면 그 판 전용 지옥과 1:8로 잇고, 아니면(엔드 포함) 막습니다. */
     @EventHandler(ignoreCancelled = true)
     public void onPortal(PlayerPortalEvent event) {

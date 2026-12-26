@@ -1,5 +1,6 @@
 # FHBattleRoyale
 
+**v0.7.4** — [Soup PvP 즉시 리스폰](docs/SOUP.md) · 관전 대기 없이 전투 복귀
 **v0.7.3** — [Soup PvP 인벤세이브](docs/SOUP.md) · 사망 시 아이템과 경험치 보존, 부활 시 기본 지급품 중복 방지
 
 **v0.7.2** — [특수 규칙 → Soup PvP](docs/SOUP.md) · 버섯 스튜로 켜고 끄기, 관리자 메뉴 갱신 최적화

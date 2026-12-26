@@ -18,7 +18,7 @@ final class FeatureMenu extends Menu {
         ModeRules m=settings().mode();
         int slot=0;
         for(Flag f:Flag.values()) {
-            if (f == KEEP_INVENTORY) continue;
+            if (f == KEEP_INVENTORY || f == INSTANT_RESPAWN) continue;
             List<String> notes=switch(f) {
                 case POOL -> List.of("실시간 개입의 보급 후보와 추첨 수를 사용합니다.","같은 아이템을 여러 칸에 넣으면 확률이 올라갑니다.");
                 case CACTUS,COCOA,POPPY,DANDELION,BOTH -> List.of("수프 추가 조합법이 켜져 있을 때 그릇과 조합");
@@ -30,6 +30,12 @@ final class FeatureMenu extends Menu {
                     ()->m.on(f),v->settings().option(f.key(),v));
         }
         if (m.soup()) {
+            toggleButton(23, Material.TOTEM_OF_UNDYING, INSTANT_RESPAWN.label,
+                    List.of("무한 부활을 켜면 관전 대기 없이 출발 지점에 복귀합니다.",
+                            "끄면 저장된 부활 대기 시간을 사용합니다.",
+                            m.on(RESPAWN) ? "인벤세이브 설정은 그대로 적용됩니다." : "<red>현재 무한 부활이 꺼져 있습니다."),
+                    () -> settings().mode().on(INSTANT_RESPAWN),
+                    value -> { if (settings().mode().soup()) settings().option(INSTANT_RESPAWN.key(), value); });
             toggleButton(22, Material.ENDER_CHEST, KEEP_INVENTORY.label,
                     List.of("사망해도 소지품, 갑옷, 보조 손, 경험치를 유지합니다.",
                             "부활 시 지급품과 수프를 다시 받지 않습니다.",
@@ -37,7 +43,7 @@ final class FeatureMenu extends Menu {
                     () -> settings().mode().keepInventory(),
                     value -> { if (settings().mode().soup()) settings().option(KEEP_INVENTORY.key(), value); });
         }
-        numberButton(28,Material.CLOCK,"부활 대기",List.of(),NumberSpec.seconds(0,120,1,5),m::delay,v->settings().option("delay",(int)v),null);
+        numberButton(28,Material.CLOCK,"부활 대기",m.instantRespawn() ? List.of("즉시 리스폰을 끄면 적용됩니다.") : List.of(),NumberSpec.seconds(0,120,1,5),m::delay,v->settings().option("delay",(int)v),null);
         numberButton(29,Material.MUSHROOM_STEW,"수프 회복량",List.of("2 = 하트 1개"),NumberSpec.decimal(.5,40,.5,2,1),m::heal,v->settings().option("heal",v),null);
         numberButton(30,Material.BOWL,m.keepInventory() ? "시작 수프" : "시작 및 부활 수프",List.of(),NumberSpec.integer(0,35,1,5),m::startSoups,v->settings().option("start",(int)v),null);
         numberButton(31,Material.IRON_SWORD,"킬 보상 수프",List.of(),NumberSpec.integer(0,35,1,5),m::reward,v->settings().option("reward",(int)v),null);

@@ -30,6 +30,25 @@ class ModeTest {
         assertEquals(br,ModeRules.read(c));
     }
 
+    @Test void instantRespawnHonorsModeAndKeepsDelay() {
+        var config = new YamlConfiguration();
+        config.set("game.soup",true);
+        config.set("rules.soup.delay",7);
+        var instant = ModeRules.read(config);
+        assertTrue(instant.instantRespawn());
+        assertEquals(0,instant.respawnDelay());
+        assertEquals(7,instant.delay());
+        config.set("rules.soup.instant_respawn",false);
+        assertEquals(7,ModeRules.read(config).respawnDelay());
+        config.set("rules.soup.instant_respawn",true);
+        config.set("rules.soup.respawn",false);
+        assertFalse(ModeRules.read(config).instantRespawn());
+        config.set("game.soup",false);
+        config.set("rules.battle.respawn",true);
+        config.set("rules.battle.instant_respawn",true);
+        assertFalse(ModeRules.read(config).instantRespawn());
+    }
+
     @Test void liveTimer() {
         GameManager match=mock(GameManager.class);
         var phase=new GamePhase(match,3) {

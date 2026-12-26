@@ -13,13 +13,15 @@ public record ModeRules(boolean soup, Set<Flag> flags, int duration, int delay, 
         NO_REGEN("수프 모드 자연 회복 차단"), POOL("보급 후보에서 추가 추첨",false,false),
         VANILLA("기본 버섯 수프 조합법",true,true), CACTUS("선인장"), COCOA("코코아 콩"),
         POPPY("양귀비"), DANDELION("민들레"), BOTH("양귀비 + 민들레"), SWORD("검이 없을 때 철검 지급"),
-        KEEP_INVENTORY("인벤세이브");
+        KEEP_INVENTORY("인벤세이브"), INSTANT_RESPAWN("즉시 리스폰");
         public final String label;
         final boolean br, soup;
         Flag(String label) { this(label,false,true); }
         Flag(String label, boolean br, boolean soup) { this.label=label; this.br=br; this.soup=soup; }
         public String key() { return name().toLowerCase(Locale.ROOT); }
     }
+    public boolean instantRespawn() { return soup && on(Flag.RESPAWN) && on(Flag.INSTANT_RESPAWN); }
+    public int respawnDelay() { return instantRespawn() ? 0 : delay; }
     public boolean keepInventory() { return soup && on(Flag.KEEP_INVENTORY); }
     public boolean on(Flag f) { return flags.contains(f); }
     public static String prefix(boolean soup) { return soup ? "rules.soup." : "rules.battle."; }

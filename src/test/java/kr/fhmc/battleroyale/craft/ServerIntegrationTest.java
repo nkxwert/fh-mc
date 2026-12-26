@@ -461,6 +461,13 @@ public class ServerIntegrationTest {
         server.getScheduler().performTicks(2);
         assertEquals(Material.ENDER_CHEST, player.getOpenInventory().getItem(22).getType());
         assertTrue(settings.mode().keepInventory());
+        assertEquals(Material.TOTEM_OF_UNDYING, player.getOpenInventory().getItem(23).getType());
+        assertTrue(settings.mode().instantRespawn());
+        click(23);
+        server.getScheduler().performTicks(2);
+        assertFalse(settings.mode().instantRespawn());
+        assertEquals(3,settings.mode().respawnDelay());
+        assertTrue(settings.mode().keepInventory());
         click(22);
         server.getScheduler().performTicks(2);
         assertFalse(settings.mode().keepInventory());
