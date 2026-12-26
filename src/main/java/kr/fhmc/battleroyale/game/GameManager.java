@@ -112,6 +112,7 @@ public final class GameManager {
         Countdown(int seconds) { ticks = seconds * 20; }
     }
 
+    private final DeathRetention retention = new DeathRetention();
     private final Map<UUID,Countdown> respawns = new HashMap<>();
     // Teleports can fire listeners which change the queue. Reuse a snapshot.
     private final List<UUID> respawnIds = new ArrayList<>();
@@ -149,8 +150,9 @@ public final class GameManager {
             respawns.remove(id);
             part.revive();
             part.markOnline();
-            prepare(player);
-            equip(player);
+            boolean kept = retention.consume(id);
+            prepare(player, kept);
+            equip(player, kept);
             player.setNoDamageTicks(20);
         }
     }
@@ -342,6 +344,7 @@ public final class GameManager {
 
     private void beginPrep(World world, List<Location> spawns, List<UUID> players, List<List<UUID>> layout) {
         starts.clear();
+        retention.clear();
         respawns.clear();
         farms.clear();
         standings.clear();
@@ -552,6 +555,7 @@ public final class GameManager {
         transition(new LobbyPhase(this));
         worlds.deleteCurrent();
         starts.clear();
+        retention.clear();
         respawns.clear();
         farms.clear();
         standings.clear();
@@ -611,15 +615,21 @@ public final class GameManager {
         }
         int size = (int) Math.max(60, world.getWorldBorder().getSize());
         spawnLocator.find(world, 1, size, 0, 40).whenComplete((spots, error) -> {
-            if (!state().isRunning() || part.alive() || !player.isOnline()) {
+            if (!state().isRunning() || participants.get(id) != part || part.alive()
+                    || !player.isOnline() || player.isDead()) {
                 return;
             }
             Location spot = error == null ? spots.getFirst()
                     : world.getHighestBlockAt(0, 0, HeightMap.MOTION_BLOCKING_NO_LEAVES).getLocation().add(0.5, 1, 0.5);
             part.revive();
             teamPlacement.remove(part.team());
-            prepare(player);
-            player.teleportAsync(spot).thenRun(() -> equip(player));
+            boolean kept = retention.consume(id);
+            respawns.remove(id);
+            prepare(player, kept);
+            player.teleportAsync(spot).thenRun(() -> {
+                if (state().isRunning() && participants.get(id) == part && part.alive() && player.isOnline())
+                    equip(player, kept);
+            });
             Messages.title(player, "<green><bold>부활!</bold>", "<gray>관리자가 부활시켰습니다");
             Messages.broadcast("<green>✚</green> <name>님이 부활했습니다. <dark_gray>(생존 <alive>명)",
                     ph("name", coloredName(part)), ph("alive", aliveCount()));
@@ -661,7 +671,11 @@ public final class GameManager {
 
     /** 시작/부활 전 상태 초기화(서바이벌, 공격 속도) */
     public void prepare(Player player) {
-        PlayerReset.reset(player, GameMode.SURVIVAL);
+        prepare(player, false);
+    }
+
+    private void prepare(Player player, boolean kept) {
+        PlayerReset.reset(player, GameMode.SURVIVAL, kept);
         AttributeInstance attackSpeed = player.getAttribute(Attribute.ATTACK_SPEED);
         if (attackSpeed != null) {
             attackSpeed.setBaseValue(round().attackSpeed());
@@ -670,12 +684,21 @@ public final class GameManager {
 
     /** 지급품과 특수 규칙 개인 효과 적용(텔레포트 후) */
     public void equip(Player player) {
+        equip(player, false);
+    }
+
+    private void equip(Player player, boolean kept) {
         // "광물 시간 동안" 효과는 남은 광물 시간만큼만(킬타임 중 부활이면 주지 않음)
         int prepLeft = switch (state()) {
             case KILL, END -> 0;
             case PREP -> phase.remaining();
             default -> round().prepSeconds();
         };
+        if (kept) {
+            settings.kit().applyEffects(player, prepLeft);
+            modifiers.applyTo(player);
+            return;
+        }
         settings.kit().apply(player, prepLeft);
         modifiers.applyTo(player);
         if (round.mode().on(Flag.SWORD)) {
@@ -925,6 +948,7 @@ public final class GameManager {
         }
         event.deathMessage(null);
         deathLocations.put(player.getUniqueId(), player.getLocation());
+        retention.onDeath(event, round.mode());
         if (round.mode().on(Flag.RESPAWN)) {
             part.eliminate(0,System.currentTimeMillis());
             respawns.put(part.id(), new Countdown(round.mode().delay()));
@@ -986,7 +1010,7 @@ public final class GameManager {
             sendToLobby(player);
             return;
         }
-        PlayerReset.reset(player, GameMode.SPECTATOR);
+        PlayerReset.reset(player, GameMode.SPECTATOR, retention.pending(player.getUniqueId()));
         if (!Worlds.same(world, player.getWorld())) {
             player.teleport(spectatorSpawn());
         }

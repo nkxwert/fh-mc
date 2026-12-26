@@ -106,6 +106,10 @@ public final class KitSettings {
                         .forEach(left -> player.getWorld().dropItemNaturally(player.getLocation(), left));
             }
         });
+        applyEffects(player, prepSeconds);
+    }
+
+    public void applyEffects(Player player, int prepSeconds) {
         for (KitEffect effect : effects) {
             int seconds = effect.seconds() > 0 ? effect.seconds() : prepSeconds;
             if (seconds <= 0) {

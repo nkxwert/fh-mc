@@ -459,6 +459,11 @@ public class ServerIntegrationTest {
         assertEquals(1260,settings.mode().duration());
         click(28);
         server.getScheduler().performTicks(2);
+        assertEquals(Material.ENDER_CHEST, player.getOpenInventory().getItem(22).getType());
+        assertTrue(settings.mode().keepInventory());
+        click(22);
+        server.getScheduler().performTicks(2);
+        assertFalse(settings.mode().keepInventory());
         click(1);
         assertFalse(settings.mode().on(kr.fhmc.battleroyale.config.ModeRules.Flag.MIX));
         server.getScheduler().performTicks(2);
@@ -472,6 +477,7 @@ public class ServerIntegrationTest {
         click(19);
         server.getScheduler().performTicks(2);
         assertEquals(1260,settings.mode().duration());
+        assertFalse(settings.mode().keepInventory());
         assertFalse(settings.mode().on(kr.fhmc.battleroyale.config.ModeRules.Flag.MIX));
     }
 

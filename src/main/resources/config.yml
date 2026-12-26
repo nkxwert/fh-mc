@@ -114,6 +114,8 @@ rules:
     chests: true
     rapid: true
     sword: true
+    # 사망 시 인벤토리·장비·경험치 보존. 부활 지급품은 중복 지급하지 않습니다.
+    keep_inventory: true
   # 켜 둔 특수 규칙 목록(여러 개 동시 적용 가능)
   #   auto_smelt(자동 제련), double_ores(광물 2배), no_regen(자연 회복 없음),
   #   golden_head(처치 시 골든 헤드), no_fall(낙하 데미지 없음), speed(신속 모드),

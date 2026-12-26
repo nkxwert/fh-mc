@@ -16,10 +16,18 @@ public final class PlayerReset {
     }
 
     public static void reset(Player player, GameMode mode) {
+        reset(player, mode, false);
+    }
+
+    public static void reset(Player player, GameMode mode, boolean keepInventory) {
         player.setGameMode(mode);
-        player.getInventory().clear();
-        player.getEnderChest().clear();
-        player.setItemOnCursor(null);
+        if (!keepInventory) {
+            player.getInventory().clear();
+            player.getEnderChest().clear();
+            player.setItemOnCursor(null);
+            player.setLevel(0);
+            player.setExp(0f);
+        }
         AttributeInstance maxHealth = player.getAttribute(Attribute.MAX_HEALTH);
         player.setHealth(maxHealth != null ? maxHealth.getValue() : 20.0);
         AttributeInstance attackSpeed = player.getAttribute(Attribute.ATTACK_SPEED);
@@ -29,8 +37,6 @@ public final class PlayerReset {
         player.setFoodLevel(20);
         player.setSaturation(5f);
         player.setExhaustion(0f);
-        player.setLevel(0);
-        player.setExp(0f);
         player.setFireTicks(0);
         player.setFallDistance(0f);
         player.setFreezeTicks(0);
