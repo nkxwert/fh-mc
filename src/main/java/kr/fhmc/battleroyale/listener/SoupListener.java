@@ -21,9 +21,9 @@ public final class SoupListener implements Listener {
                 && game.round().mode().on(flag);
     }
 
-    @EventHandler public void use(PlayerInteractEvent e) {
+    @EventHandler(priority = EventPriority.HIGHEST) public void use(PlayerInteractEvent e) {
         Player p=e.getPlayer();
-        if(!e.getAction().isRightClick() || e.getMaterial()!=Material.MUSHROOM_STEW || !enabled(p,Flag.INSTANT)) return;
+        if(e.useItemInHand()==Event.Result.DENY || !e.getAction().isRightClick() || e.getMaterial()!=Material.MUSHROOM_STEW || !enabled(p,Flag.INSTANT)) return;
         if(!p.isSneaking() && e.getClickedBlock()!=null && e.getClickedBlock().getType()==Material.CHEST) return;
         e.setCancelled(true);
         if(game.isPaused() || game.isFrozen(p.getUniqueId()) || p.isDead()) return;

@@ -569,4 +569,17 @@ public class ServerIntegrationTest {
         plugin.crafting.table(event);
         verify(event,times(1)).setCancelled(true);
     }
+
+    @Test void deniedSoupDoesNotHeal() {
+        soup();
+        var held = ItemStack.of(Material.MUSHROOM_STEW);
+        player.getInventory().setItemInMainHand(held);
+        player.setHealth(6);
+        var event = new PlayerInteractEvent(player, Action.RIGHT_CLICK_AIR,
+                held, null, org.bukkit.block.BlockFace.SELF, EquipmentSlot.HAND);
+        event.setUseItemInHand(org.bukkit.event.Event.Result.DENY);
+        new kr.fhmc.battleroyale.listener.SoupListener(plugin.match).use(event);
+        assertEquals(6, player.getHealth());
+        assertEquals(Material.MUSHROOM_STEW, player.getInventory().getItemInMainHand().getType());
+    }
 }

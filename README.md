@@ -1,6 +1,6 @@
 # FHBattleRoyale
 
-**v0.7.5** — [조합법 채팅 추천, 발견 팝업, 도감 지급 개별 설정](docs/SOUP.md)
+**v0.7.6** — [Soup PvP 부활 중 재접속, 전원 탈락 시 경기 종료, 수프 사용 차단 수정](docs/SOUP.md)
 
 **v0.7.4** — [Soup PvP 즉시 리스폰](docs/SOUP.md) · 관전 대기 없이 전투 복귀
 **v0.7.3** — [Soup PvP 인벤세이브](docs/SOUP.md) · 사망 시 아이템과 경험치 보존, 부활 시 기본 지급품 중복 방지

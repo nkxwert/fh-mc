@@ -132,6 +132,7 @@ public final class GameManager {
             if (timer == null) continue;
             Participant part=participants.get(id);
             if (part==null || part.alive()) { respawns.remove(id); continue; }
+            if (!part.online()) continue;
             Player player=Bukkit.getPlayer(id);
             if (player==null || player.isDead() || player.getGameMode()!=GameMode.SPECTATOR) continue;
             int left=timer.ticks;
@@ -641,6 +642,7 @@ public final class GameManager {
             Location spot = error == null ? spots.getFirst()
                     : world.getHighestBlockAt(0, 0, HeightMap.MOTION_BLOCKING_NO_LEAVES).getLocation().add(0.5, 1, 0.5);
             part.revive();
+            part.markOnline();
             teamPlacement.remove(part.team());
             boolean kept = retention.consume(id);
             respawns.remove(id);
@@ -907,15 +909,20 @@ public final class GameManager {
         if (!state().isRunning()) {
             return;
         }
-        if (round.mode().soup() || round.mode().on(Flag.RESPAWN)) return;
+        if (round.mode().soup()) {
+            if (respawns.isEmpty() && aliveCount() == 0) finish(ranking().result());
+            return;
+        }
+        if (round.mode().on(Flag.RESPAWN)) return;
         winCondition.check(participants.values(), initialCount).ifPresent(this::finish);
     }
 
     /** 킬타임 매초: 오프라인 참가자의 재접속 대기 시간을 셉니다. */
     public void tickOfflineParticipants() {
         for (Participant p : new ArrayList<>(participants.values())) {
-            if (p.alive() && !p.online() && p.tickOffline() > round().reconnectSeconds()) {
-                eliminate(p, null, "접속 종료");
+            if (!p.online() && (p.alive() || respawns.containsKey(p.id()))
+                    && p.tickOffline() > round().reconnectSeconds()) {
+                expireDisconnected(p);
                 if (!state().isRunning()) {
                     return;
                 }
@@ -932,6 +939,12 @@ public final class GameManager {
             return;
         }
         Participant part = participants.get(player.getUniqueId());
+        if (part != null && state().isRunning() && respawns.containsKey(part.id())) {
+            part.markOnline();
+            makeSpectator(player);
+            Messages.send(player, "<green>재접속했습니다. 부활 대기를 이어갑니다.");
+            return;
+        }
         if (part != null && part.alive() && state().isRunning()) {
             if (worlds.isGameWorld(player.getWorld())) {
                 part.markOnline();
@@ -945,14 +958,25 @@ public final class GameManager {
         Messages.send(player, "게임이 진행 중이라 <white>관전 모드</white>로 입장했습니다.");
     }
 
+    private void expireDisconnected(Participant part) {
+        if (part.alive()) {
+            eliminate(part, null, "접속 종료");
+        } else if (respawns.remove(part.id()) != null) {
+            // 이미 사망 처리된 참가자이므로 사망 수와 인벤세이브는 그대로 둔다.
+            deathLocations.remove(part.id());
+            Messages.broadcast("<name>님의 재접속 시간이 지나 부활이 취소되었습니다.", ph("name", coloredName(part)));
+            checkWin();
+        }
+    }
+
     public void handleQuit(Player player) {
         Participant part = participants.get(player.getUniqueId());
-        if (part == null || !part.alive() || !state().isRunning()) {
+        if (part == null || !state().isRunning() || (!part.alive() && !respawns.containsKey(part.id()))) {
             return;
         }
         part.markOffline();
         if (state() == GameState.KILL && round().reconnectSeconds() <= 0) {
-            eliminate(part, null, "접속 종료");
+            expireDisconnected(part);
             return;
         }
         Messages.broadcast("<name>님의 접속이 끊겼습니다. <dark_gray>(킬타임 중 <sec>초 안에 돌아오지 않으면 탈락)",
