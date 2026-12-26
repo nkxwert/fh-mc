@@ -13,7 +13,7 @@ lobby:
   min-players: 2
 
 game:
-  # 기존 설정은 배틀로얄로 유지됩니다. 게임모드 메뉴에서 변경하세요.
+  # 기존 설정은 배틀로얄로 유지됩니다. 특수 규칙 메뉴에서 변경하세요.
   soup: false
   # 광물 시간(PvP 금지) 길이
   prep-seconds: 900
@@ -98,7 +98,7 @@ teams:
   friendly-fire: false
 
 rules:
-  # 게임모드별 설정. 게임모드 → 기능 설정에서 변경할 수 있습니다.
+  # 게임모드별 설정. 특수 규칙 → 기능 설정에서 변경할 수 있습니다.
   soup:
     seconds: 1200
     delay: 3

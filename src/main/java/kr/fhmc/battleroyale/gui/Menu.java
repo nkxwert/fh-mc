@@ -69,6 +69,11 @@ public abstract class Menu implements InventoryHolder {
         return false;
     }
 
+    /** 설정 변경 시 전체를 다시 그리고, 주기 갱신은 메뉴별로 필요한 부분만 처리할 수 있습니다. */
+    protected void refreshLive() {
+        render();
+    }
+
     /** 플레이어가 아이템을 자유롭게 넣고 뺄 수 있는 칸인지(지급품 편집기 전용) */
     public boolean isEditableSlot(int slot) {
         return false;

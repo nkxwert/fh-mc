@@ -106,7 +106,7 @@ public final class MenuManager {
     private void tickLive() {
         for (Menu menu : openMenus()) {
             if (menu.liveRefresh()) {
-                menu.render();
+                menu.refreshLive();
             }
         }
     }

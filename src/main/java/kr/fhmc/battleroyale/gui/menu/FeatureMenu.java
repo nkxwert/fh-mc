@@ -9,10 +9,8 @@ import java.util.List;
 import static kr.fhmc.battleroyale.config.ModeRules.Flag.*;
 
 final class FeatureMenu extends Menu {
-    private final boolean fromMode;
-    FeatureMenu(MenuManager menus, Player viewer,boolean fromMode) {
+    FeatureMenu(MenuManager menus, Player viewer) {
         super(menus,viewer);
-        this.fromMode=fromMode;
     }
     protected String title() { return "<dark_gray>기능 · "+(settings().mode().soup()?"Soup PvP":"배틀로얄"); }
     protected int rows() { return 6; }
@@ -36,6 +34,6 @@ final class FeatureMenu extends Menu {
         numberButton(31,Material.IRON_SWORD,"킬 보상 수프",List.of(),NumberSpec.integer(0,35,1,5),m::reward,v->settings().option("reward",(int)v),null);
         numberButton(32,Material.CHEST,"상자 목표 수",List.of("지형에 따라 실제 수가 달라집니다."),NumberSpec.integer(1,512,1,10),m::chests,v->settings().option("count",(int)v),null);
         numberButton(33,Material.HOPPER,"빈 상자 리필 간격",List.of("0초는 리필 없음"),NumberSpec.seconds(0,3600,5,60),m::refill,v->settings().option("refill",(int)v),null);
-        backButton(45,()->fromMode?new ModeMenu(menus,viewer):new ModifierMenu(menus,viewer));
+        backButton(45,()->new ModifierMenu(menus,viewer));
     }
 }
