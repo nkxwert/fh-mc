@@ -10,7 +10,14 @@ import kr.fhmc.battleroyale.game.GameState;
 public abstract class GamePhase {
 
     protected final GameManager game;
-    private final int totalSeconds;
+    private int totalSeconds;
+
+    public final void setRemaining(int seconds) {
+        if (state() != GameState.KILL || seconds < 0 || seconds > 86400)
+            throw new IllegalArgumentException("킬타임은 0~86400초로 설정하세요.");
+        remaining = seconds;
+        totalSeconds = seconds;
+    }
     private int remaining;
 
     /** @param totalSeconds 단계 길이(초). 0이면 시간 제한 없음(로비). */

@@ -75,6 +75,8 @@ public final class ModifierMenu extends Menu {
             playClick();
             menus.open(new TopMenu(menus, viewer));
         });
+        set(28, ItemBuilder.of(Material.COMPARATOR).name("<gold>기능 설정").lore("조합법 · 전투 · 부활 · 파밍").build(),
+                click -> menus.open(new FeatureMenu(menus, viewer, false)));
         backButton(36, () -> new MainMenu(menus, viewer));
     }
 }

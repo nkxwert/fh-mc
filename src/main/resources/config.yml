@@ -13,6 +13,8 @@ lobby:
   min-players: 2
 
 game:
+  # 기존 설정은 배틀로얄로 유지됩니다. 게임모드 메뉴에서 변경하세요.
+  soup: false
   # 광물 시간(PvP 금지) 길이
   prep-seconds: 900
   # 킬타임 길이. 이 시간 안에 승부가 안 나면 무승부로 끝납니다.
@@ -96,6 +98,22 @@ teams:
   friendly-fire: false
 
 rules:
+  # 게임모드별 설정. 게임모드 → 기능 설정에서 변경할 수 있습니다.
+  soup:
+    seconds: 1200
+    delay: 3
+    heal: 7.0
+    start: 8
+    reward: 0
+    count: 48
+    refill: 90
+    instant: true
+    mix: true
+    custom: false
+    respawn: true
+    chests: true
+    rapid: true
+    sword: true
   # 켜 둔 특수 규칙 목록(여러 개 동시 적용 가능)
   #   auto_smelt(자동 제련), double_ores(광물 2배), no_regen(자연 회복 없음),
   #   golden_head(처치 시 골든 헤드), no_fall(낙하 데미지 없음), speed(신속 모드),

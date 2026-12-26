@@ -22,13 +22,14 @@ final class StatusIcon {
     static ItemStack of(GameManager game) {
         GameState state = game.state();
         GameSettings s = game.settings();
+        var mode = s.mode();
         List<String> lore = new ArrayList<>();
         if (state == GameState.LOBBY) {
             lore.add("상태: " + (game.isLoading() ? "<yellow>맵 준비 중..." : "<white>대기 중"));
             lore.add("접속자: <white>" + Bukkit.getOnlinePlayers().size() + "명 <dark_gray>(최소 " + s.minPlayers() + "명)");
         } else {
             lore.add("상태: " + state.color() + state.displayName() + (game.isPaused() ? " <yellow>(일시정지)" : ""));
-            lore.add("남은 시간: <white>" + TimeFormat.clock(game.phase().remaining()));
+            lore.add("남은 시간: <white>" + (game.phase().totalSeconds()==0?"무제한":TimeFormat.clock(game.phase().remaining())));
             lore.add("생존자: <white>" + game.aliveCount() + "<gray>/" + game.participants().size() + "명");
             World world = game.worlds().current();
             if (world != null) {
@@ -36,8 +37,8 @@ final class StatusIcon {
             }
         }
         lore.add("");
-        lore.add("<dark_gray>다음 판: " + s.teamMode().displayName() + " · 맵 " + s.mapSize()
-                + " · 광물 시간 " + TimeFormat.korean(s.prepSeconds()));
+        lore.add("<dark_gray>다음 판: " + (mode.soup()?"Soup PvP · ":"") + s.teamMode().displayName() + " · 맵 " + s.mapSize()
+                + (mode.soup()?" · "+(mode.duration()==0?"무제한":TimeFormat.korean(mode.duration())):" · 광물 시간 " + TimeFormat.korean(s.prepSeconds())));
         return ItemBuilder.of(Material.NETHER_STAR).name("<gold>현재 상태").lore(lore).build();
     }
 }

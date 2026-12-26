@@ -42,6 +42,9 @@ public class ServerIntegrationTest {
         @Override public void onEnable() {
             match = mock(GameManager.class);
             when(match.plugin()).thenReturn(this);
+            var round = mock(RoundConfig.class);
+            when(match.round()).thenReturn(round);
+            when(round.mode()).thenReturn(kr.fhmc.battleroyale.config.ModeRules.read(getConfig()));
             when(match.state()).thenReturn(GameState.PREP);
             when(match.isAliveParticipant(any(Player.class))).thenReturn(true);
             var worlds = mock(GameWorldManager.class);
@@ -203,6 +206,7 @@ public class ServerIntegrationTest {
     @Test void adminEditAndDisable() throws Exception {
         when(plugin.match.state()).thenReturn(GameState.LOBBY);
         player.setOp(true);
+        player.addAttachment(plugin,"battleroyale.admin",true);
         plugin.menus.open(new RecipeMenu(plugin.menus, player));
         server.getScheduler().performTicks(2);
         click(0);
@@ -386,5 +390,108 @@ public class ServerIntegrationTest {
         when(event.getHandlers()).thenReturn(EntityDamageEvent.getHandlerList());
         server.getPluginManager().callEvent(event);
         return event;
+    }
+
+    private void soup() {
+        plugin.getConfig().set("game.soup",true);
+        when(plugin.match.round().mode()).thenReturn(kr.fhmc.battleroyale.config.ModeRules.read(plugin.getConfig()));
+    }
+
+    @Test void soupHealingAndPause() {
+        soup();
+        server.getPluginManager().registerEvents(new kr.fhmc.battleroyale.listener.SoupListener(plugin.match),plugin);
+        player.setHealth(8);
+        when(plugin.match.isPaused()).thenReturn(true);
+        use(ItemStack.of(Material.MUSHROOM_STEW));
+        assertEquals(8,player.getHealth());
+        when(plugin.match.isPaused()).thenReturn(false);
+        use(ItemStack.of(Material.MUSHROOM_STEW));
+        assertEquals(15,player.getHealth());
+        assertEquals(Material.BOWL,player.getInventory().getItemInMainHand().getType());
+        use(ItemStack.of(Material.MUSHROOM_STEW));
+        assertEquals(15,player.getHealth());
+        server.getScheduler().performTicks(1);
+        use(ItemStack.of(Material.MUSHROOM_STEW));
+        assertEquals(20,player.getHealth());
+        server.getScheduler().performTicks(1);
+        use(ItemStack.of(Material.MUSHROOM_STEW));
+        assertEquals(Material.MUSHROOM_STEW,player.getInventory().getItemInMainHand().getType());
+    }
+
+    @Test void soupGuideUsesIngredientsAndHonorsToggle() {
+        soup();
+        openBook();
+        player.getInventory().addItem(ItemStack.of(Material.BOWL,2),ItemStack.of(Material.CACTUS,2));
+        click(1);
+        assertTrue(player.getInventory().contains(Material.MUSHROOM_STEW));
+        plugin.getConfig().set("rules.soup.mix",false);
+        soup();
+        click(1);
+        assertFalse(player.getInventory().contains(Material.MUSHROOM_STEW,2));
+        assertTrue(player.getInventory().contains(Material.CACTUS));
+    }
+
+    @Test void modeMenuAndRules() {
+        player.setOp(true);
+        player.addAttachment(plugin,"battleroyale.admin",true);
+        var settings=plugin.menus.settings();
+        settings.load();
+        when(plugin.match.settings()).thenReturn(settings);
+        when(plugin.match.state()).thenReturn(GameState.LOBBY);
+        plugin.menus.openMain(player);
+        server.getScheduler().performTicks(2);
+        click(20);
+        server.getScheduler().performTicks(2);
+        click(12);
+        server.getScheduler().performTicks(2);
+        assertTrue(settings.mode().soup());
+        click(14);
+        server.getScheduler().performTicks(2);
+        assertEquals(1260,settings.mode().duration());
+        click(16);
+        server.getScheduler().performTicks(2);
+        click(1);
+        assertFalse(settings.mode().on(kr.fhmc.battleroyale.config.ModeRules.Flag.MIX));
+    }
+
+    @Test void allSoupCombinationsAndSwitches() {
+        soup();
+        for(String type:java.util.List.of("cactus","cocoa","poppy","dandelion","both")) {
+            Recipe recipe=server.getRecipe(new NamespacedKey(plugin,"mix_builtin_soup_"+type));
+            assertInstanceOf(ShapelessRecipe.class,recipe);
+            assertEquals(Material.MUSHROOM_STEW,recipe.getResult().getType());
+            var event=mock(CraftItemEvent.class);
+            when(event.getRecipe()).thenReturn(recipe);
+            when(event.getWhoClicked()).thenReturn(player);
+            plugin.crafting.table(event);
+            verify(event,never()).setCancelled(true);
+            plugin.getConfig().set("rules.soup."+type,false);
+            soup();
+            plugin.crafting.table(event);
+            verify(event).setCancelled(true);
+        }
+        var coal=mock(CraftItemEvent.class);
+        Recipe original=recipe("coal");
+        when(coal.getRecipe()).thenReturn(original);
+        when(coal.getWhoClicked()).thenReturn(player);
+        when(coal.getClick()).thenReturn(ClickType.LEFT);
+        when(coal.getAction()).thenReturn(InventoryAction.PICKUP_ALL);
+        when(coal.getCurrentItem()).thenReturn(original.getResult());
+        plugin.crafting.table(coal);
+        verify(coal).setCancelled(true);
+    }
+
+    @Test void vanillaSoupRestrictionOnlyInMatch() {
+        plugin.getConfig().set("rules.soup.vanilla",false);
+        soup();
+        var vanilla=new ShapelessRecipe(NamespacedKey.minecraft("mushroom_stew"),ItemStack.of(Material.MUSHROOM_STEW));
+        var event=mock(CraftItemEvent.class);
+        when(event.getRecipe()).thenReturn(vanilla);
+        when(event.getWhoClicked()).thenReturn(player);
+        plugin.crafting.table(event);
+        verify(event).setCancelled(true);
+        when(plugin.match.state()).thenReturn(GameState.LOBBY);
+        plugin.crafting.table(event);
+        verify(event,times(1)).setCancelled(true);
     }
 }

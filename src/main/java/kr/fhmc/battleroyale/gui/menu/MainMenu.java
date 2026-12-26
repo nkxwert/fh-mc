@@ -38,6 +38,8 @@ public final class MainMenu extends Menu {
         category(10, Material.LEVER, "게임 제어", "시작 · 일시정지 · 건너뛰기 · 강제 종료",
                 Permissions.canControl(viewer), () -> new ControlMenu(menus, viewer));
         boolean settings = Permissions.canEditSettings(viewer);
+        category(20, Material.COMPASS, "게임모드", settings().mode().soup() ? "현재 · Soup PvP" : "현재 · 배틀로얄", settings,
+                () -> new ModeMenu(menus, viewer));
         category(11, Material.CLOCK, "진행 설정", "광물 시간 · 킬타임 · 자기장 단계", settings,
                 () -> new ProgressMenu(menus, viewer));
         category(12, Material.FILLED_MAP, "맵 설정", "시드 · 크기 · 광물 배율 · 시간대 · 날씨", settings,

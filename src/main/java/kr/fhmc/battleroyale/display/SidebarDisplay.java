@@ -69,14 +69,17 @@ public final class SidebarDisplay {
         } else {
             GamePhase phase = game.phase();
             lines.add(mm("<gray>단계: " + state.color() + state.displayName()));
-            String time = phase.totalSeconds() <= 0 ? "-" : TimeFormat.clock(phase.remaining());
+            String time = phase.totalSeconds() <= 0 ? "무제한" : TimeFormat.clock(phase.remaining());
             lines.add(mm("<gray>남은 시간: <white>" + time + (game.isPaused() ? " <red>(정지)" : "")));
             lines.add(Component.text(" "));
             if (game.isTeamGame()) {
                 lines.add(mm("<gray>생존 팀: <white>" + game.aliveTeamCount() + "팀"));
             }
             lines.add(mm("<gray>생존자: <white>" + game.aliveCount() + "명"));
-            lines.add(mm("<gray>자기장: <white>" + borderText()));
+            if(game.round().mode().soup()) {
+                lines.add(mm("<gold>Soup PvP"));
+                for(String line:game.ranking().top(5)) lines.add(Component.text(line));
+            } else lines.add(mm("<gray>자기장: <white>" + borderText()));
         }
         lines.add(Component.text(" "));
         setLines(lines);

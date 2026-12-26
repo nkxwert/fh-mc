@@ -39,10 +39,13 @@ import org.bukkit.attribute.AttributeInstance;
 import org.bukkit.entity.Player;
 import org.bukkit.event.entity.PlayerDeathEvent;
 import org.bukkit.event.player.PlayerRespawnEvent;
-import org.bukkit.inventory.ItemStack;
+
 import org.bukkit.scheduler.BukkitTask;
 
 import java.util.ArrayList;
+import kr.fhmc.battleroyale.config.ModeRules.Flag;
+import org.bukkit.Material;
+import org.bukkit.inventory.ItemStack;
 import java.util.Collection;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -103,6 +106,41 @@ public final class GameManager {
     /** 강제 종료 시 진행 중이던 로딩 작업을 무효화하기 위한 번호 */
     private int loadingToken;
     private BukkitTask ticker;
+    private BukkitTask respawnTicker;
+    private final Map<UUID,Integer> respawns = new HashMap<>();
+    private final Map<UUID,Location> starts = new HashMap<>();
+    private final FarmChests farms = new FarmChests();
+
+    public KillRanking ranking() { return new KillRanking(participants.values(), isTeamGame()); }
+
+    private void tickRespawns() {
+        for (UUID id : List.copyOf(respawns.keySet())) {
+            Participant part=participants.get(id);
+            if (part==null || part.alive()) { respawns.remove(id); continue; }
+            Player player=Bukkit.getPlayer(id);
+            if (player==null || player.isDead() || player.getGameMode()!=GameMode.SPECTATOR) continue;
+            int left=respawns.get(id);
+            if (left>1) {
+                respawns.put(id,left-1);
+                if (left%20==0) player.sendActionBar(Messages.mm("<green>부활까지 "+left/20+"초"));
+                continue;
+            }
+            Location target=starts.get(id);
+            World world=worlds.current();
+            if (!world.getWorldBorder().isInside(target) || !target.getBlock().isPassable()
+                    || !target.clone().add(0,1,0).getBlock().isPassable()
+                    || !target.clone().subtract(0,1,0).getBlock().getType().isSolid()) {
+                target=world.getHighestBlockAt(0,0,HeightMap.MOTION_BLOCKING_NO_LEAVES).getLocation().add(.5,1,.5);
+            }
+            if (!player.teleport(target)) continue;
+            respawns.remove(id);
+            part.revive();
+            part.markOnline();
+            prepare(player);
+            equip(player);
+            player.setNoDamageTicks(20);
+        }
+    }
 
     public GameManager(BattleRoyalePlugin plugin, GameSettings settings, GameWorldManager worlds, StatsService stats) {
         this.plugin = plugin;
@@ -133,10 +171,15 @@ public final class GameManager {
         }
         teams.applyScoreboard();
         transition(new LobbyPhase(this));
+        respawnTicker = Bukkit.getScheduler().runTaskTimer(plugin, () -> {
+            if (!respawns.isEmpty() && state().isRunning() && !paused) tickRespawns();
+        }, 1L, 1L);
         ticker = Bukkit.getScheduler().runTaskTimer(plugin, this::tick, 20L, 20L);
     }
 
     public void disable() {
+        if (respawnTicker != null) respawnTicker.cancel();
+        farms.clear();
         if (ticker != null) {
             ticker.cancel();
         }
@@ -156,6 +199,7 @@ public final class GameManager {
         if (phase != null && !paused) {
             phase.tick();
             if (state().isRunning()) {
+                farms.tick();
                 modifiers.onSecond();
             }
         }
@@ -284,6 +328,9 @@ public final class GameManager {
     }
 
     private void beginPrep(World world, List<Location> spawns, List<UUID> players, List<List<UUID>> layout) {
+        starts.clear();
+        respawns.clear();
+        farms.clear();
         participants.clear();
         crafting.reset();
         deathLocations.clear();
@@ -334,6 +381,8 @@ public final class GameManager {
             worlds.deleteCurrent();
             return;
         }
+        starts.putAll(spawnOf);
+        farms.start(world,round.mode(),settings.supply(),spawns);
         teams.beginRound(layout, round.friendlyFire());
         modifiers.activate(round.modifiers(), world);
         transition(new PrepPhase(this, world, spawnOf));
@@ -375,7 +424,7 @@ public final class GameManager {
                 Messages.broadcast("<yellow>관리자가 광물 시간을 건너뛰었습니다.");
                 transition(new KillPhase(this, worlds.current()));
             }
-            case KILL -> finish(WinResult.draw("관리자가 킬타임을 건너뛰었습니다"));
+            case KILL -> finish(round.mode().soup() ? ranking().result() : WinResult.draw("관리자가 킬타임을 건너뛰었습니다"));
             case END -> returnToLobby();
         }
     }
@@ -403,6 +452,9 @@ public final class GameManager {
         if (!state().isRunning()) {
             return;
         }
+        paused=false;
+        if (round.mode().soup()) for (String line:ranking().top(10)) Messages.broadcast("<gold>"+line);
+        farms.clear();
         GameRecord record = buildRecord(result);
         transition(new EndPhase(this, worlds.current(), result));
         // 승리 연출이 먼저 보이도록 2초 뒤 요약
@@ -418,11 +470,13 @@ public final class GameManager {
     private GameRecord buildRecord(WinResult result) {
         long now = System.currentTimeMillis();
         boolean teamGame = round().isTeamGame();
+        KillRanking kills=round.mode().soup()?ranking():null;
         List<GamePlayerRecord> list = new ArrayList<>();
         for (Participant p : participants.values()) {
             boolean won = result.winners().contains(p.id());
             int placement;
-            if (won) {
+            if (kills!=null) placement=kills.place(p);
+            else if (won) {
                 placement = 1;
             } else if (teamGame) {
                 // 무승부로 끝났을 때 살아남은 팀은 공동 1위
@@ -445,7 +499,7 @@ public final class GameManager {
             text = (winner != null ? winner.name() : "?") + " 승리";
         }
         int duration = (int) Math.max(0, (now - roundStartedAt) / 1000);
-        return new GameRecord(0, now, teamGame ? initialCount : 0, duration, text, result.isDraw(), list);
+        return new GameRecord(0, now, teamGame ? initialCount : 0, duration, kills==null?text:"Soup PvP · "+text, result.isDraw(), list);
     }
 
     /** 판 종료 요약: MVP, 처치 순위, 개인 기록 */
@@ -483,6 +537,9 @@ public final class GameManager {
         teams.endRound();
         transition(new LobbyPhase(this));
         worlds.deleteCurrent();
+        starts.clear();
+        respawns.clear();
+        farms.clear();
         participants.clear();
         crafting.reset();
         deathLocations.clear();
@@ -606,7 +663,21 @@ public final class GameManager {
         };
         settings.kit().apply(player, prepLeft);
         modifiers.applyTo(player);
+        if (round.mode().on(Flag.SWORD)) {
+            var inv = player.getInventory();
+            boolean hasSword = java.util.Arrays.stream(inv.getStorageContents())
+                    .anyMatch(item -> item != null && item.getType().name().endsWith("_SWORD"));
+            if (!hasSword && inv.firstEmpty() != -1) {
+                inv.setItem(inv.firstEmpty(), ItemStack.of(Material.IRON_SWORD));
+            }
+        }
         crafting.give(player);
+        giveSoups(player,round.mode().startSoups());
+    }
+
+    private void giveSoups(Player player,int count) {
+        for(int i=0;i<count && player.getInventory().firstEmpty()!=-1;i++)
+            player.getInventory().addItem(ItemStack.of(Material.MUSHROOM_STEW));
     }
 
     /** 광물 시간이 끝나면(건너뛰기 포함) "광물 시간 동안" 효과를 없앱니다. */
@@ -634,7 +705,9 @@ public final class GameManager {
         if (victimOnline != null && worlds.isGameWorld(victimOnline.getWorld())) {
             victimOnline.getWorld().strikeLightningEffect(victimOnline.getLocation()); // 피해 없는 번개 연출
         }
-        if (killerPart != null && killerPart != victim) {
+        if (killerPart != null && killerPart != victim && (!round.mode().soup()
+                || (state()==GameState.KILL && !paused && (!isTeamGame() || killerPart.team()!=victim.team())))) {
+            giveSoups(killer,round.mode().reward());
             killerPart.addKill();
             Messages.broadcast("<red>☠</red> <victim>님이 <killer>님에게 처치되었습니다. <dark_gray>(생존 <alive>명)",
                     ph("victim", coloredName(victim)), ph("killer", coloredName(killerPart)), ph("alive", aliveCount()));
@@ -662,7 +735,7 @@ public final class GameManager {
             Messages.title(victimPlayer, "<red><bold>탈락</bold>", "<gray>관전 모드로 전환됩니다");
         }
         checkWin();
-        if (state().isRunning()) {
+        if (state().isRunning() && !round.mode().soup()) {
             announceRemaining();
         }
     }
@@ -777,6 +850,7 @@ public final class GameManager {
         if (!state().isRunning()) {
             return;
         }
+        if (round.mode().soup() || round.mode().on(Flag.RESPAWN)) return;
         winCondition.check(participants.values(), initialCount).ifPresent(this::finish);
     }
 
@@ -836,7 +910,20 @@ public final class GameManager {
         }
         event.deathMessage(null);
         deathLocations.put(player.getUniqueId(), player.getLocation());
-        eliminate(part, player.getKiller(), DeathCauses.korean(player));
+        if (round.mode().on(Flag.RESPAWN)) {
+            part.eliminate(0,System.currentTimeMillis());
+            respawns.put(part.id(),round.mode().delay()*20);
+            event.getDrops().clear();
+            event.setDroppedExp(0);
+            Player killer=player.getKiller();
+            Participant attacker=killer==null ? null : participant(killer.getUniqueId());
+            if (attacker!=null && attacker!=part && state()==GameState.KILL && !paused &&
+                    (!isTeamGame() || attacker.team()!=part.team())) {
+                attacker.addKill();
+                giveSoups(killer,round.mode().reward());
+                Messages.broadcast("<gold>"+attacker.name()+" ⚔ "+part.name()+" · "+attacker.kills()+"킬");
+            }
+        } else eliminate(part, player.getKiller(), DeathCauses.korean(player));
         // 즉시 리스폰(게임룰도 켜져 있지만, 확실하게 처리)
         Bukkit.getScheduler().runTask(plugin, () -> {
             if (player.isOnline() && player.isDead()) {
@@ -856,10 +943,11 @@ public final class GameManager {
             });
             return;
         }
+        Participant dead = participant(player.getUniqueId());
         Location death = deathLocations.remove(player.getUniqueId());
         event.setRespawnLocation(death != null && worlds.isGameWorld(death.getWorld()) ? death : spectatorSpawn());
         Bukkit.getScheduler().runTask(plugin, () -> {
-            if (player.isOnline()) {
+            if (player.isOnline() && state()!=GameState.LOBBY && participant(player.getUniqueId())==dead && (dead==null || !dead.alive())) {
                 makeSpectator(player);
             }
         });

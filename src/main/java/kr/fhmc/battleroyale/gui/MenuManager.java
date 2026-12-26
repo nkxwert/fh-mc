@@ -114,7 +114,9 @@ public final class MenuManager {
     private List<Menu> openMenus() {
         List<Menu> result = new ArrayList<>();
         for (Player player : Bukkit.getOnlinePlayers()) {
-            InventoryHolder holder = player.getOpenInventory().getTopInventory().getHolder(false);
+            var top = player.getOpenInventory().getTopInventory();
+            if (top == null) continue;
+            InventoryHolder holder = top.getHolder(false);
             if (holder instanceof Menu menu) {
                 result.add(menu);
             }

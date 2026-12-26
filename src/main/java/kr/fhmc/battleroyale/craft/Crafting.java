@@ -25,6 +25,7 @@ import org.bukkit.persistence.PersistentDataType;
 
 import java.io.File;
 import java.util.*;
+import kr.fhmc.battleroyale.config.ModeRules.Flag;
 
 import static net.kyori.adventure.text.Component.text;
 import static net.kyori.adventure.text.format.NamedTextColor.*;
@@ -39,6 +40,40 @@ public final class Crafting implements Listener {
     private final Map<Material, ItemStack> plain = new EnumMap<>(Material.class);
     private final Map<UUID, Set<String>> pending = new HashMap<>();
     private final NamespacedKey guide;
+    private final Map<Formula,Flag> mixes=new HashMap<>();
+    private static final NamespacedKey VANILLA_STEW=NamespacedKey.minecraft("mushroom_stew");
+
+    private void mix(Flag flag,String... types) {
+        Map<String,Integer> ingredients=new LinkedHashMap<>();
+        ingredients.put("BOWL",1);
+        for(String type:types) ingredients.put(type,1);
+        Formula f=new Formula("builtin_soup_"+flag.key(),"수프 · "+flag.label,Integer.MAX_VALUE,
+                "MUSHROOM_STEW",1,ingredients,null,0,true,"ALL","수프","그릇과 재료를 순서 없이 조합",
+                List.of(),"",List.of());
+        mixes.put(f,flag);
+        if(flag==Flag.VANILLA) {
+            ingredients.keySet().forEach(t->plain.computeIfAbsent(Material.valueOf(t),ItemStack::of));
+            registered.put(VANILLA_STEW,f);
+            results.put(f,result(f));
+        } else register(f);
+    }
+
+    private boolean allowed(Formula f) {
+        var mode=game.round().mode();
+        Flag flag=mixes.get(f);
+        if(flag==null) return mode.on(Flag.CUSTOM);
+        return mode.on(flag) && (flag==Flag.VANILLA ? mode.soup() || mode.on(Flag.MIX) : mode.on(Flag.MIX));
+    }
+
+    private List<Formula> visible() {
+        return registered.values().stream().filter(this::allowed).toList();
+    }
+
+    private boolean vanillaBlocked(Recipe recipe,Player player) {
+        return recipe instanceof Keyed key && VANILLA_STEW.equals(key.getKey())
+                && game.state().isRunning() && game.worlds().isGameWorld(player.getWorld())
+                && !game.round().mode().on(Flag.VANILLA);
+    }
     private MenuManager menus;
     private RecipeStore store;
 
@@ -47,6 +82,12 @@ public final class Crafting implements Listener {
     void install(List<Formula> entries) {
         disable();
         for (Formula f : entries) if (f.enabled()) register(f);
+        mix(Flag.VANILLA,"RED_MUSHROOM","BROWN_MUSHROOM");
+        mix(Flag.CACTUS,"CACTUS");
+        mix(Flag.COCOA,"COCOA_BEANS");
+        mix(Flag.POPPY,"POPPY");
+        mix(Flag.DANDELION,"DANDELION");
+        mix(Flag.BOTH,"POPPY","DANDELION");
     }
 
     public Crafting(GameManager game) {
@@ -96,7 +137,7 @@ public final class Crafting implements Listener {
     }
 
     int follow(Player p, String token) {
-        for (Formula f : registered.values()) {
+        for (Formula f : visible()) {
             if (("view_" + ledger.token(f)).equals(token)) {
                 Guide guide = new Guide(p, 0);
                 guide.detail = f;
@@ -130,7 +171,7 @@ public final class Crafting implements Listener {
     private void register(Formula f) {
         ItemStack out = result(f);
         abilities.decorate(f, out);
-        NamespacedKey key = new NamespacedKey(plugin, "craft_" + f.id());
+        NamespacedKey key = new NamespacedKey(plugin, (mixes.containsKey(f)?"mix_":"craft_") + f.id());
         CraftingRecipe recipe;
         if (f.grid().isEmpty()) {
             ShapelessRecipe free = new ShapelessRecipe(key, out);
@@ -154,6 +195,8 @@ public final class Crafting implements Listener {
     }
 
     public void disable() {
+        mixes.clear();
+        registered.remove(VANILLA_STEW);
         registered.keySet().forEach(Bukkit::removeRecipe);
         registered.clear();
         results.clear();
@@ -177,7 +220,7 @@ public final class Crafting implements Listener {
     }
 
     public void give(Player p) {
-        if (registered.isEmpty() || !game.isAliveParticipant(p)) return;
+        if (visible().isEmpty() || !game.isAliveParticipant(p)) return;
         ItemStack book = ItemStack.of(Material.BOOK);
         book.editMeta(meta -> {
             meta.displayName(text("조합법 도감", GOLD));
@@ -198,17 +241,19 @@ public final class Crafting implements Listener {
     }
 
     private Formula find(Recipe recipe) {
-        return recipe instanceof Keyed k ? registered.get(k.getKey()) : null;
+        return recipe instanceof Keyed k && !VANILLA_STEW.equals(k.getKey()) ? registered.get(k.getKey()) : null;
     }
 
     private boolean canCraft(Player p, Formula f) {
-        return active(p) && results.containsKey(f) && f.available(game.state().name())
+        return active(p) && allowed(f) && results.containsKey(f) && f.available(game.state().name())
                 && ledger.left(p.getUniqueId(), f) > 0;
     }
 
     @EventHandler
     public void preview(PrepareItemCraftEvent e) {
         Formula f = find(e.getRecipe());
+        if (e.getView().getPlayer() instanceof Player player && vanillaBlocked(e.getRecipe(),player))
+            e.getInventory().setResult(null);
         if (f != null && (!(e.getView().getPlayer() instanceof Player p) || !canCraft(p, f)))
             e.getInventory().setResult(null);
     }
@@ -216,7 +261,12 @@ public final class Crafting implements Listener {
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void table(CraftItemEvent e) {
         Formula f = find(e.getRecipe());
+        if(e.getWhoClicked() instanceof Player player && vanillaBlocked(e.getRecipe(),player)) e.setCancelled(true);
         if (f == null) return;
+        if (mixes.containsKey(f)) {
+            if (!(e.getWhoClicked() instanceof Player p) || !canCraft(p,f)) e.setCancelled(true);
+            return;
+        }
         if (!(e.getWhoClicked() instanceof Player p) || !canCraft(p, f)
                 || (e.getClick() != ClickType.LEFT && e.getClick() != ClickType.RIGHT)
                 || e.getAction() != InventoryAction.PICKUP_ALL
@@ -235,7 +285,9 @@ public final class Crafting implements Listener {
 
     @EventHandler
     public void automatic(CrafterCraftEvent e) {
-        if (find(e.getRecipe()) != null) e.setCancelled(true);
+        if (find(e.getRecipe()) != null || (e.getRecipe() instanceof Keyed key && VANILLA_STEW.equals(key.getKey())
+                && game.state().isRunning() && game.worlds().isGameWorld(e.getBlock().getWorld())
+                && !game.round().mode().on(Flag.VANILLA))) e.setCancelled(true);
     }
 
     private String ingredient(ItemStack item) {
@@ -271,7 +323,7 @@ public final class Crafting implements Listener {
         }
         p.getInventory().setStorageContents(items);
         ledger.use(p.getUniqueId(), f);
-        p.sendMessage(text(f.name() + " 제작 완료 • 남은 횟수 " + ledger.left(p.getUniqueId(), f), GREEN));
+        p.sendMessage(text(mixes.containsKey(f)?f.name()+" 제작 완료":f.name() + " 제작 완료 • 남은 횟수 " + ledger.left(p.getUniqueId(), f), GREEN));
     }
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
@@ -289,7 +341,7 @@ public final class Crafting implements Listener {
             Map<String, Integer> stock = stock(p);
             ItemStack[] items = p.getInventory().getStorageContents();
             record Hint(Formula recipe, int missing, boolean ready) {}
-            registered.values().stream()
+            visible().stream()
                     .filter(f -> f.available(game.state().name()))
                     .filter(f -> f.needs().keySet().stream().anyMatch(t -> batch.contains(t) && stock.containsKey(t)))
                     .map(f -> {
@@ -377,7 +429,7 @@ public final class Crafting implements Listener {
                 if (!f.description().isBlank()) lore.add(text(f.description(), WHITE));
                 for (Ability a : f.abilities()) lore.add(text(a.summary(), AQUA));
                 lore.addAll(details(f, stock));
-                lore.add(text("남은 횟수 " + ledger.left(viewer.getUniqueId(), f) + "/" + f.limit(), YELLOW));
+                if(!mixes.containsKey(f)) lore.add(text("남은 횟수 " + ledger.left(viewer.getUniqueId(), f) + "/" + f.limit(), YELLOW));
                 lore.add(text(reason.isEmpty() ? "좌클릭 • 바로 제작" : reason, reason.isEmpty() ? GREEN : RED));
                 if (detail == null) lore.add(text("우클릭 • 상세 보기", GRAY));
                 meta.lore(lore);
@@ -397,7 +449,7 @@ public final class Crafting implements Listener {
             closeButton(44);
             Map<String, Integer> stock = stock(viewer);
             ItemStack[] items = viewer.getInventory().getStorageContents();
-            if (detail != null && !results.containsKey(detail)) detail = null;
+            if (detail != null && (!results.containsKey(detail) || !allowed(detail))) detail = null;
             if (detail != null) {
                 Formula f = detail;
                 List<String> cells = GuideIndex.layout(f);
@@ -422,10 +474,10 @@ public final class Crafting implements Listener {
 
             List<String> categories = new ArrayList<>();
             categories.add("");
-            registered.values().stream().map(Formula::category).distinct().filter(s -> !s.isBlank()).forEach(categories::add);
+            visible().stream().map(Formula::category).distinct().filter(s -> !s.isBlank()).forEach(categories::add);
             if (!categories.contains(category)) category = "";
             Map<Formula, String> reasons = new HashMap<>();
-            List<Formula> list = GuideIndex.filter(registered.values(), category, readyOnly, abilityOnly,
+            List<Formula> list = GuideIndex.filter(visible(), category, readyOnly, abilityOnly,
                     f -> reasons.computeIfAbsent(f, key -> status(key, stock, items)).isEmpty());
             int last = GuideIndex.lastPage(list.size());
             page = Math.min(page, last);

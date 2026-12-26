@@ -5,6 +5,8 @@ import kr.fhmc.battleroyale.config.GameSettings;
 import kr.fhmc.battleroyale.config.SwapMode;
 import kr.fhmc.battleroyale.config.TeamMode;
 
+import kr.fhmc.battleroyale.config.ModeRules;
+import static kr.fhmc.battleroyale.config.ModeRules.Flag.*;
 import java.util.List;
 import java.util.Set;
 
@@ -18,7 +20,7 @@ public record RoundConfig(int prepSeconds, int killSeconds, int endSeconds, int 
                           TeamMode teamMode, boolean teamChat, boolean friendlyFire,
                           Set<String> modifiers, double attackSpeed, double furnaceSpeed, int randomEventSeconds,
                           boolean topEnabled, boolean topInKill, int topCooldown, int topMaxUses,
-                          double oreDropMultiplier, SwapMode swapMode) {
+                          double oreDropMultiplier, SwapMode swapMode, ModeRules mode) {
 
     public RoundConfig {
         borderPhases = List.copyOf(borderPhases);
@@ -26,13 +28,16 @@ public record RoundConfig(int prepSeconds, int killSeconds, int endSeconds, int 
     }
 
     public static RoundConfig of(GameSettings s) {
-        return new RoundConfig(s.prepSeconds(), s.killSeconds(), s.endSeconds(), s.reconnectSeconds(), s.returnSeconds(),
+        ModeRules m=s.mode();
+        var mods=new java.util.HashSet<>(s.enabledModifiers());
+        if(m.on(NO_REGEN)) mods.add("no_regen");
+        return new RoundConfig(m.on(PREP)?s.prepSeconds():4, m.soup()?m.duration():s.killSeconds(), s.endSeconds(), s.reconnectSeconds(), s.returnSeconds(),
                 s.borderStartSize(), s.borderPhases(),
                 s.borderBaseDamage(), s.borderWarningDistance(), s.borderWarningSeconds(), s.borderOutsideAlert(),
                 s.teamMode(), s.teamChat(), s.friendlyFire(),
-                s.enabledModifiers(), s.attackSpeed(), s.furnaceSpeed(), s.randomEventSeconds(),
+                mods, m.on(RAPID)?1024:s.attackSpeed(), s.furnaceSpeed(), s.randomEventSeconds(),
                 s.topEnabled(), s.topInKill(), s.topCooldown(), s.topMaxUses(),
-                s.oreDropMultiplier(), s.swapMode());
+                s.oreDropMultiplier(), m.on(RAPID)?SwapMode.ALL:s.swapMode(),m);
     }
 
     public boolean isTeamGame() {

@@ -57,9 +57,12 @@ public final class KillPhase extends GamePhase {
             Messages.title(p, "<red><bold>킬타임 시작!</bold>", "<gray>이제 PvP가 허용됩니다");
             p.playSound(p.getLocation(), Sound.ENTITY_ENDER_DRAGON_GROWL, 0.8f, 1f);
         });
-        Messages.broadcast("<red><bold>킬타임 시작!</bold></red> 마지막 1인이 될 때까지 싸우세요. <dark_gray>(제한 시간 <time>)",
+        if (game.round().mode().soup()) {
+            Messages.broadcast("<gold>Soup PvP 시작! 최다 킬 승리 · " +
+                    (totalSeconds()==0 ? "무제한" : TimeFormat.korean(totalSeconds())));
+        } else Messages.broadcast("<red><bold>킬타임 시작!</bold></red> 마지막 1인이 될 때까지 싸우세요. <dark_gray>(제한 시간 <time>)",
                 ph("time", TimeFormat.korean(totalSeconds())));
-        border.start();
+        if (shrinking()) border.start();
         game.removePrepEffects();
         // 자기장 가까이 가면 화면 가장자리가 붉어집니다.
         world.getWorldBorder().setWarningDistance(game.round().borderWarningDistance());
@@ -69,9 +72,9 @@ public final class KillPhase extends GamePhase {
 
     @Override
     protected void onSecond(int remaining) {
-        if (remaining < totalSeconds()) {
-            border.tick();
-            if (isAnnounceSecond(remaining)) {
+        if (remaining < totalSeconds() || totalSeconds()==0) {
+            if (shrinking()) border.tick();
+            if (remaining>0 && isAnnounceSecond(remaining)) {
                 Messages.broadcast("<red>킬타임 종료까지 <white><time></white> 남았습니다.", ph("time", TimeFormat.korean(remaining)));
             }
         }
@@ -113,19 +116,23 @@ public final class KillPhase extends GamePhase {
 
     @Override
     protected void onTimeUp() {
-        game.finish(WinResult.draw("킬타임이 끝났습니다"));
+        game.finish(game.round().mode().soup() ? game.ranking().result() : WinResult.draw("킬타임이 끝났습니다"));
     }
 
     @Override
     public void onPause() {
         setPvp(false);
-        border.pause();
+        if (shrinking()) border.pause();
     }
 
     @Override
     public void onResume() {
         setPvp(true);
-        border.resume();
+        if (shrinking()) border.resume();
+    }
+
+    private boolean shrinking() {
+        return game.round().mode().on(kr.fhmc.battleroyale.config.ModeRules.Flag.BORDER);
     }
 
     private void setPvp(boolean enabled) {

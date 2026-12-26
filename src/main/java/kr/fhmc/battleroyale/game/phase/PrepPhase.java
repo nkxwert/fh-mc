@@ -49,6 +49,7 @@ public final class PrepPhase extends GamePhase {
             // 도착 후 3초 카운트다운 동안 제자리(청크 로딩이 늦은 사람도 공정하게 출발)
             game.freeze(participant.id(), COUNTDOWN + 2);
             player.teleportAsync(spawn).thenRun(() -> {
+                if (game.participant(participant.id()) != participant || !game.state().isRunning() || !player.isOnline()) return;
                 game.equip(player);
                 countdown(player, participant, prepSeconds);
             });
@@ -58,6 +59,10 @@ public final class PrepPhase extends GamePhase {
             if (game.participant(player.getUniqueId()) == null) {
                 game.makeSpectator(player);
             }
+        }
+        if (!game.round().mode().on(kr.fhmc.battleroyale.config.ModeRules.Flag.PREP)) {
+            Messages.broadcast("<green>경기 준비 중입니다. 잠시 후 PvP가 시작됩니다.");
+            return;
         }
         String mode = game.isTeamGame() ? "팀전, " : "";
         Messages.broadcast("<green>게임 시작!</green> 광물 시간 <white><time></white> 동안 자원을 모으세요. <dark_gray>(<mode>참가자 <count>명)",
@@ -81,6 +86,7 @@ public final class PrepPhase extends GamePhase {
                     return;
                 }
                 game.unfreeze(participant.id());
+                if (!game.round().mode().on(kr.fhmc.battleroyale.config.ModeRules.Flag.PREP)) return;
                 String sub = participant.team() >= 0
                         ? "<gray><time> 동안 PvP 금지 · 당신은 <team>입니다"
                         : "<gray><time> 동안 PvP가 금지됩니다";

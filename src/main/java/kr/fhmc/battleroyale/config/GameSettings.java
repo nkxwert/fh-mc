@@ -25,6 +25,9 @@ import java.util.logging.Logger;
  * set으로 시작하는 메서드는 값을 검증한 뒤 즉시 파일에 저장하고, 변경 알림을 보냅니다(열린 GUI 갱신용).
  */
 public final class GameSettings {
+    public ModeRules mode() { return ModeRules.read(plugin.getConfig()); }
+    public void selectSoup(boolean value) { put("game.soup", value); }
+    public void option(String key, Object value) { put(ModeRules.prefix(mode().soup())+key,value); }
 
     // ── 값 범위(GUI와 검증에서 함께 사용) ──
     public static final int MAX_TEAMS = TeamColor.values().length;

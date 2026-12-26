@@ -53,6 +53,12 @@ public final class BossBarDisplay {
                 color = BossBar.Color.GREEN;
             }
             case KILL -> {
+                if(game.round().mode().soup()) {
+                    text="<gold>Soup PvP <gray>· <white>"+(phase.totalSeconds()==0?"무제한":TimeFormat.clock(phase.remaining()));
+                    progress=ratio(phase.remaining(),phase.totalSeconds());
+                    color=BossBar.Color.YELLOW;
+                    break;
+                }
                 KillPhase kill = (KillPhase) phase;
                 BorderSchedule.Step step = kill.border().current();
                 if (step != null && step.kind() != BorderSchedule.Kind.FINISHED && kill.border().isSkipped(step)) {

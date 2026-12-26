@@ -43,7 +43,7 @@ public final class ControlMenu extends Menu {
             int online = Bukkit.getOnlinePlayers().size();
             boolean enough = online >= settings().minPlayers();
             set(10, ItemBuilder.of(Material.LIME_CONCRETE).name("<green><bold>게임 시작")
-                    .lore("새 맵을 만들고 광물 시간을 시작합니다.", "",
+                    .lore(settings().mode().soup()?"새 맵에서 Soup PvP를 시작합니다.":"새 맵을 만들고 광물 시간을 시작합니다.", "",
                             "접속자: " + (enough ? "<white>" : "<red>") + online + "명 <dark_gray>(최소 " + settings().minPlayers() + "명)")
                     .build(), click -> {
                 playClick();
@@ -78,7 +78,7 @@ public final class ControlMenu extends Menu {
         // 다음 단계로
         String next = switch (state) {
             case PREP -> "광물 시간 → 킬타임";
-            case KILL -> "킬타임 → 종료(무승부)";
+            case KILL -> game.round().mode().soup() ? "최다 킬 집계 후 종료" : "킬타임 → 종료(무승부)";
             case END -> "종료 연출 → 로비";
             case LOBBY -> null;
         };
@@ -104,6 +104,13 @@ public final class ControlMenu extends Menu {
             disabled(16, "강제 종료", "진행 중인 게임이 없습니다.");
         }
 
+        if (state == GameState.KILL && game.round().mode().soup()) {
+            var phase = game.phase();
+            numberButton(22, Material.CLOCK, "현재 경기 남은 시간", java.util.List.of("즉시 적용 · 0초는 무제한"),
+                    kr.fhmc.battleroyale.gui.NumberSpec.seconds(0,86400,60,300),phase::remaining,v->{
+                        if (game.phase()==phase && kr.fhmc.battleroyale.util.Permissions.canControl(viewer)) phase.setRemaining((int)v);
+                    },null,false);
+        }
         backButton(18, () -> new MainMenu(menus, viewer));
     }
 
