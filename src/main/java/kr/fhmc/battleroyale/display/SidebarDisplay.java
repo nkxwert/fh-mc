@@ -31,7 +31,7 @@ public final class SidebarDisplay {
     private final GameManager game;
     private final Scoreboard scoreboard;
     private final Objective objective;
-    private int lastLineCount;
+    private List<Component> previous = List.of();
 
     public SidebarDisplay(GameManager game) {
         this.game = game;
@@ -101,14 +101,15 @@ public final class SidebarDisplay {
     }
 
     private void setLines(List<Component> lines) {
+        boolean resized = previous.size() != lines.size();
         for (int i = 0; i < lines.size(); i++) {
+            boolean changed = i >= previous.size() || !lines.get(i).equals(previous.get(i));
+            if (!resized && !changed) continue;
             Score score = objective.getScore("line" + i);
-            score.setScore(lines.size() - i);
-            score.customName(lines.get(i));
+            if (resized) score.setScore(lines.size() - i);
+            if (changed) score.customName(lines.get(i));
         }
-        for (int i = lines.size(); i < lastLineCount; i++) {
-            scoreboard.resetScores("line" + i);
-        }
-        lastLineCount = lines.size();
+        for (int i = lines.size(); i < previous.size(); i++) scoreboard.resetScores("line" + i);
+        previous = lines;
     }
 }

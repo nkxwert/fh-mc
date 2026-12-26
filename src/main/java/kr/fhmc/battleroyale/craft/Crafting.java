@@ -25,6 +25,7 @@ import org.bukkit.persistence.PersistentDataType;
 
 import java.io.File;
 import java.util.*;
+import kr.fhmc.battleroyale.config.ModeRules;
 import kr.fhmc.battleroyale.config.ModeRules.Flag;
 
 import static net.kyori.adventure.text.Component.text;
@@ -58,15 +59,26 @@ public final class Crafting implements Listener {
         } else register(f);
     }
 
+    private ModeRules visibleMode;
+    private List<Formula> visibleRecipes = List.of();
+
     private boolean allowed(Formula f) {
-        var mode=game.round().mode();
+        return allowed(f, game.round().mode());
+    }
+
+    private boolean allowed(Formula f, ModeRules mode) {
         Flag flag=mixes.get(f);
         if(flag==null) return mode.on(Flag.CUSTOM);
         return mode.on(flag) && (flag==Flag.VANILLA ? mode.soup() || mode.on(Flag.MIX) : mode.on(Flag.MIX));
     }
 
     private List<Formula> visible() {
-        return registered.values().stream().filter(this::allowed).toList();
+        ModeRules mode = game.round().mode();
+        if (!mode.equals(visibleMode)) {
+            visibleRecipes = registered.values().stream().filter(f -> allowed(f, mode)).toList();
+            visibleMode = mode;
+        }
+        return visibleRecipes;
     }
 
     private boolean vanillaBlocked(Recipe recipe,Player player) {
@@ -195,6 +207,8 @@ public final class Crafting implements Listener {
     }
 
     public void disable() {
+        visibleMode = null;
+        visibleRecipes = List.of();
         mixes.clear();
         registered.remove(VANILLA_STEW);
         registered.keySet().forEach(Bukkit::removeRecipe);
@@ -474,10 +488,11 @@ public final class Crafting implements Listener {
 
             List<String> categories = new ArrayList<>();
             categories.add("");
-            visible().stream().map(Formula::category).distinct().filter(s -> !s.isBlank()).forEach(categories::add);
+            List<Formula> recipes = visible();
+            recipes.stream().map(Formula::category).distinct().filter(s -> !s.isBlank()).forEach(categories::add);
             if (!categories.contains(category)) category = "";
             Map<Formula, String> reasons = new HashMap<>();
-            List<Formula> list = GuideIndex.filter(visible(), category, readyOnly, abilityOnly,
+            List<Formula> list = GuideIndex.filter(recipes, category, readyOnly, abilityOnly,
                     f -> reasons.computeIfAbsent(f, key -> status(key, stock, items)).isEmpty());
             int last = GuideIndex.lastPage(list.size());
             page = Math.min(page, last);

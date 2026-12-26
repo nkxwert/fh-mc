@@ -79,4 +79,38 @@ class ModeTest {
             }
         }
     }
+
+    @Test void repeatedDisplaysAndNewRound() {
+        var cache = new KillRanking.Cache();
+        var a = new Participant(UUID.randomUUID(), "A", 0);
+        var b = new Participant(UUID.randomUUID(), "B", 1);
+        var players = List.of(a, b);
+        var original = cache.get(players, false);
+        assertSame(original.top(5), cache.get(players, false).top(5));
+        cache.recordKill(b);
+        var updated = cache.get(players, false);
+        assertNotSame(original, updated);
+        assertEquals(1, updated.place(b));
+        assertEquals(2, updated.place(a));
+        assertEquals(1, cache.get(players, true).result().team());
+        cache.clear();
+        assertTrue(cache.get(List.of(a), true).result().isDraw());
+    }
+
+    @Test void mixedUpdatesMatchFreshStandings() {
+        Random rng = new Random(42);
+        var players = new ArrayList<Participant>();
+        for (int i = 0; i < 100; i++) players.add(new Participant(new UUID(0,i), "P"+i, i%8));
+        var cache = new KillRanking.Cache();
+        for (int i = 0; i < 1000; i++) {
+            if (rng.nextInt(4)==0) cache.recordKill(players.get(rng.nextInt(players.size())));
+            boolean teams = i/100%2==0;
+            var expected = new KillRanking(players,teams);
+            var actual = cache.get(players,teams);
+            assertEquals(expected.top(5),actual.top(5));
+            assertEquals(expected.top(10),actual.top(10));
+            assertEquals(expected.result(),actual.result());
+            for (var p : players) assertEquals(expected.place(p),actual.place(p));
+        }
+    }
 }

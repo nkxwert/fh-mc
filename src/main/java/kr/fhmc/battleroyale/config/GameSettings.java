@@ -25,7 +25,12 @@ import java.util.logging.Logger;
  * set으로 시작하는 메서드는 값을 검증한 뒤 즉시 파일에 저장하고, 변경 알림을 보냅니다(열린 GUI 갱신용).
  */
 public final class GameSettings {
-    public ModeRules mode() { return ModeRules.read(plugin.getConfig()); }
+    private ModeRules modeCache;
+
+    public ModeRules mode() {
+        if (modeCache == null) modeCache = ModeRules.read(plugin.getConfig());
+        return modeCache;
+    }
     public void selectSoup(boolean value) { put("game.soup", value); }
     public void option(String key, Object value) { put(ModeRules.prefix(mode().soup())+key,value); }
 
@@ -108,6 +113,7 @@ public final class GameSettings {
     }
 
     private void notifyListeners() {
+        modeCache = null;
         listeners.forEach(Runnable::run);
     }
 

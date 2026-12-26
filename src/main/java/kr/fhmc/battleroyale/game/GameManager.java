@@ -107,21 +107,34 @@ public final class GameManager {
     private int loadingToken;
     private BukkitTask ticker;
     private BukkitTask respawnTicker;
-    private final Map<UUID,Integer> respawns = new HashMap<>();
+    private static final class Countdown {
+        int ticks;
+        Countdown(int seconds) { ticks = seconds * 20; }
+    }
+
+    private final Map<UUID,Countdown> respawns = new HashMap<>();
+    // Teleports can fire listeners which change the queue. Reuse a snapshot.
+    private final List<UUID> respawnIds = new ArrayList<>();
     private final Map<UUID,Location> starts = new HashMap<>();
     private final FarmChests farms = new FarmChests();
 
-    public KillRanking ranking() { return new KillRanking(participants.values(), isTeamGame()); }
+    private final KillRanking.Cache standings = new KillRanking.Cache();
+
+    public KillRanking ranking() { return standings.get(participants.values(), isTeamGame()); }
 
     private void tickRespawns() {
-        for (UUID id : List.copyOf(respawns.keySet())) {
+        respawnIds.clear();
+        for (UUID id : respawns.keySet()) respawnIds.add(id);
+        for (UUID id : respawnIds) {
+            Countdown timer = respawns.get(id);
+            if (timer == null) continue;
             Participant part=participants.get(id);
             if (part==null || part.alive()) { respawns.remove(id); continue; }
             Player player=Bukkit.getPlayer(id);
             if (player==null || player.isDead() || player.getGameMode()!=GameMode.SPECTATOR) continue;
-            int left=respawns.get(id);
+            int left=timer.ticks;
             if (left>1) {
-                respawns.put(id,left-1);
+                timer.ticks--;
                 if (left%20==0) player.sendActionBar(Messages.mm("<green>부활까지 "+left/20+"초"));
                 continue;
             }
@@ -331,6 +344,7 @@ public final class GameManager {
         starts.clear();
         respawns.clear();
         farms.clear();
+        standings.clear();
         participants.clear();
         crafting.reset();
         deathLocations.clear();
@@ -540,6 +554,7 @@ public final class GameManager {
         starts.clear();
         respawns.clear();
         farms.clear();
+        standings.clear();
         participants.clear();
         crafting.reset();
         deathLocations.clear();
@@ -708,7 +723,7 @@ public final class GameManager {
         if (killerPart != null && killerPart != victim && (!round.mode().soup()
                 || (state()==GameState.KILL && !paused && (!isTeamGame() || killerPart.team()!=victim.team())))) {
             giveSoups(killer,round.mode().reward());
-            killerPart.addKill();
+            standings.recordKill(killerPart);
             Messages.broadcast("<red>☠</red> <victim>님이 <killer>님에게 처치되었습니다. <dark_gray>(생존 <alive>명)",
                     ph("victim", coloredName(victim)), ph("killer", coloredName(killerPart)), ph("alive", aliveCount()));
             killer.sendActionBar(Messages.mm("<red><bold>⚔ 처치!</bold></red> <gray>(<white><kills>킬</white>)", ph("kills", killerPart.kills())));
@@ -912,14 +927,14 @@ public final class GameManager {
         deathLocations.put(player.getUniqueId(), player.getLocation());
         if (round.mode().on(Flag.RESPAWN)) {
             part.eliminate(0,System.currentTimeMillis());
-            respawns.put(part.id(),round.mode().delay()*20);
+            respawns.put(part.id(), new Countdown(round.mode().delay()));
             event.getDrops().clear();
             event.setDroppedExp(0);
             Player killer=player.getKiller();
             Participant attacker=killer==null ? null : participant(killer.getUniqueId());
             if (attacker!=null && attacker!=part && state()==GameState.KILL && !paused &&
                     (!isTeamGame() || attacker.team()!=part.team())) {
-                attacker.addKill();
+                standings.recordKill(attacker);
                 giveSoups(killer,round.mode().reward());
                 Messages.broadcast("<gold>"+attacker.name()+" ⚔ "+part.name()+" · "+attacker.kills()+"킬");
             }

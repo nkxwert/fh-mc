@@ -24,8 +24,9 @@ public final class RulesListener implements Listener {
     /** 광석 하나에서 나오는 개수에 배율을 곱합니다(자동 제련·광물 2배 규칙보다 먼저). */
     @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
     public void onOreDrop(BlockDropItemEvent event) {
+        if (!game.worlds().isGameWorld(event.getBlock().getWorld())) return;
         var round = game.round();
-        if (round == null || round.oreDropMultiplier() <= 1.0 || !game.worlds().isGameWorld(event.getBlock().getWorld())) {
+        if (round == null || round.oreDropMultiplier() <= 1.0) {
             return;
         }
         Material type = event.getBlockState().getType();

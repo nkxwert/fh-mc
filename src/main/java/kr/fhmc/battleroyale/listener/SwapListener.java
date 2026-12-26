@@ -58,10 +58,9 @@ public final class SwapListener implements Listener {
 
     /** 이번 판 스왑 범위에 맞는지(창만이면 바꿔 든 아이템이 창일 때만) */
     private boolean allowed(ItemStack item) {
+        if (!game.state().isRunning()) return false;
         var round = game.round();
-        if (round == null || !game.state().isRunning()) {
-            return false;
-        }
+        if (round == null) return false;
         return switch (round.swapMode()) {
             case OFF -> false;
             case ALL -> true;
@@ -74,7 +73,7 @@ public final class SwapListener implements Listener {
             return;
         }
         AttributeInstance speed = player.getAttribute(Attribute.ATTACK_SPEED);
-        if (speed == null) {
+        if (speed == null || (speed.getBaseValue() >= 1024 && !pending.containsKey(player.getUniqueId()))) {
             return;
         }
         if (speed.getModifier(KEY) == null) {

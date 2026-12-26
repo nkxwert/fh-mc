@@ -16,6 +16,7 @@ import static kr.fhmc.battleroyale.util.Messages.mm;
 public final class BossBarDisplay {
 
     private final GameManager game;
+    private String lastText;
     private final BossBar bar = BossBar.bossBar(mm("배틀로얄"), 1f, BossBar.Color.WHITE, BossBar.Overlay.PROGRESS);
 
     public BossBarDisplay(GameManager game) {
@@ -97,7 +98,10 @@ public final class BossBarDisplay {
             text = "<yellow><bold>일시정지</bold> <gray>· " + text;
             color = BossBar.Color.YELLOW;
         }
-        bar.name(mm(text));
+        if (!text.equals(lastText)) {
+            bar.name(mm(text));
+            lastText = text;
+        }
         bar.progress(Math.max(0f, Math.min(1f, progress)));
         bar.color(color);
     }
