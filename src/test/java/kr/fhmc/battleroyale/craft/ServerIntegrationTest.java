@@ -463,6 +463,13 @@ public class ServerIntegrationTest {
         assertTrue(settings.mode().keepInventory());
         assertEquals(Material.TOTEM_OF_UNDYING, player.getOpenInventory().getItem(23).getType());
         assertTrue(settings.mode().instantRespawn());
+        for (int slot : new int[]{37,38,39}) {
+            click(slot);
+            server.getScheduler().performTicks(2);
+        }
+        assertFalse(settings.mode().on(kr.fhmc.battleroyale.config.ModeRules.Flag.RECIPE_CHAT));
+        assertFalse(settings.mode().on(kr.fhmc.battleroyale.config.ModeRules.Flag.RECIPE_TOAST));
+        assertFalse(settings.mode().on(kr.fhmc.battleroyale.config.ModeRules.Flag.RECIPE_BOOK));
         click(23);
         server.getScheduler().performTicks(2);
         assertFalse(settings.mode().instantRespawn());
@@ -486,6 +493,40 @@ public class ServerIntegrationTest {
         assertEquals(1260,settings.mode().duration());
         assertFalse(settings.mode().keepInventory());
         assertFalse(settings.mode().on(kr.fhmc.battleroyale.config.ModeRules.Flag.MIX));
+    }
+
+    @Test void hiddenRecipesCanStillBeCrafted() {
+        plugin.getConfig().set("rules.soup.recipe_chat",false);
+        plugin.getConfig().set("rules.soup.recipe_book",false);
+        soup();
+        plugin.crafting.give(player);
+        assertFalse(player.getInventory().contains(Material.BOOK));
+        player.getInventory().addItem(ItemStack.of(Material.BOWL),ItemStack.of(Material.CACTUS));
+        var item = player.getWorld().dropItem(player.getLocation(), ItemStack.of(Material.CACTUS));
+        server.getPluginManager().callEvent(new EntityPickupItemEvent(player, item, 0));
+        server.getScheduler().performTicks(2);
+        assertNull(player.nextComponentMessage());
+        var craft = mock(CraftItemEvent.class);
+        var recipe = server.getRecipe(new NamespacedKey(plugin,"mix_builtin_soup_cactus"));
+        assertNotNull(recipe);
+        when(craft.getRecipe()).thenReturn(recipe);
+        when(craft.getWhoClicked()).thenReturn(player);
+        plugin.crafting.table(craft);
+        verify(craft,never()).setCancelled(true);
+    }
+
+    @Test void toastOffDoesNotPreventDiscoveryOrAffectLobby() {
+        plugin.getConfig().set("rules.soup.recipe_toast",false);
+        soup();
+        var key = NamespacedKey.minecraft("mushroom_stew");
+        var discovery = new org.bukkit.event.player.PlayerRecipeDiscoverEvent(player,key,true);
+        server.getPluginManager().callEvent(discovery);
+        assertFalse(discovery.shouldShowNotification());
+        assertFalse(discovery.isCancelled());
+        when(plugin.match.isAliveParticipant(player)).thenReturn(false);
+        var lobby = new org.bukkit.event.player.PlayerRecipeDiscoverEvent(player,key,true);
+        server.getPluginManager().callEvent(lobby);
+        assertTrue(lobby.shouldShowNotification());
     }
 
     @Test void allSoupCombinationsAndSwitches() {

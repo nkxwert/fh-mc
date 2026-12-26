@@ -118,6 +118,10 @@ rules:
     keep_inventory: true
     # 무한 부활 사용 시 관전 대기 없이 복귀합니다. 끄면 delay를 적용합니다.
     instant_respawn: true
+    # 제작 가능 여부와 별개로 표시를 제어합니다.
+    recipe_chat: true
+    recipe_toast: true
+    recipe_book: true
   # 켜 둔 특수 규칙 목록(여러 개 동시 적용 가능)
   #   auto_smelt(자동 제련), double_ores(광물 2배), no_regen(자연 회복 없음),
   #   golden_head(처치 시 골든 헤드), no_fall(낙하 데미지 없음), speed(신속 모드),

@@ -234,7 +234,7 @@ public final class Crafting implements Listener {
     }
 
     public void give(Player p) {
-        if (visible().isEmpty() || !game.isAliveParticipant(p)) return;
+        if (!game.isAliveParticipant(p) || !game.round().mode().on(Flag.RECIPE_BOOK) || visible().isEmpty()) return;
         ItemStack book = ItemStack.of(Material.BOOK);
         book.editMeta(meta -> {
             meta.displayName(text("조합법 도감", GOLD));
@@ -340,9 +340,18 @@ public final class Crafting implements Listener {
         p.sendMessage(text(mixes.containsKey(f)?f.name()+" 제작 완료":f.name() + " 제작 완료 • 남은 횟수 " + ledger.left(p.getUniqueId(), f), GREEN));
     }
 
+    @EventHandler(ignoreCancelled = true)
+    public void discovery(org.bukkit.event.player.PlayerRecipeDiscoverEvent event) {
+        Player p = event.getPlayer();
+        if (game.isAliveParticipant(p) && game.worlds().isGameWorld(p.getWorld())
+                && !game.round().mode().on(Flag.RECIPE_TOAST)) {
+            event.shouldShowNotification(false);
+        }
+    }
+
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void pickup(EntityPickupItemEvent e) {
-        if (!(e.getEntity() instanceof Player p) || !active(p)) return;
+        if (!(e.getEntity() instanceof Player p) || !active(p) || !game.round().mode().on(Flag.RECIPE_CHAT)) return;
         String type = ingredient(e.getItem().getItemStack());
         if (type.isEmpty()) return;
         UUID id = p.getUniqueId();
@@ -351,7 +360,7 @@ public final class Crafting implements Listener {
         Bukkit.getScheduler().runTask(plugin, () -> {
             if (pending.get(id) != batch) return;
             pending.remove(id);
-            if (!active(p)) return;
+            if (!active(p) || !game.round().mode().on(Flag.RECIPE_CHAT)) return;
             Map<String, Integer> stock = stock(p);
             ItemStack[] items = p.getInventory().getStorageContents();
             record Hint(Formula recipe, int missing, boolean ready) {}

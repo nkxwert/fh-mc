@@ -18,7 +18,8 @@ final class FeatureMenu extends Menu {
         ModeRules m=settings().mode();
         int slot=0;
         for(Flag f:Flag.values()) {
-            if (f == KEEP_INVENTORY || f == INSTANT_RESPAWN) continue;
+            if (f == KEEP_INVENTORY || f == INSTANT_RESPAWN || f == RECIPE_CHAT
+                    || f == RECIPE_TOAST || f == RECIPE_BOOK) continue;
             List<String> notes=switch(f) {
                 case POOL -> List.of("실시간 개입의 보급 후보와 추첨 수를 사용합니다.","같은 아이템을 여러 칸에 넣으면 확률이 올라갑니다.");
                 case CACTUS,COCOA,POPPY,DANDELION,BOTH -> List.of("수프 추가 조합법이 켜져 있을 때 그릇과 조합");
@@ -49,6 +50,14 @@ final class FeatureMenu extends Menu {
         numberButton(31,Material.IRON_SWORD,"킬 보상 수프",List.of(),NumberSpec.integer(0,35,1,5),m::reward,v->settings().option("reward",(int)v),null);
         numberButton(32,Material.CHEST,"상자 목표 수",List.of("지형에 따라 실제 수가 달라집니다."),NumberSpec.integer(1,512,1,10),m::chests,v->settings().option("count",(int)v),null);
         numberButton(33,Material.HOPPER,"빈 상자 리필 간격",List.of("0초는 리필 없음"),NumberSpec.seconds(0,3600,5,60),m::refill,v->settings().option("refill",(int)v),null);
+        display(37, Material.PAPER, RECIPE_CHAT, "재료를 주웠을 때 채팅에 제작 추천을 표시합니다.");
+        display(38, Material.KNOWLEDGE_BOOK, RECIPE_TOAST, "새 조합법을 발견하면 화면에 알림을 띄웁니다.");
+        display(39, Material.BOOK, RECIPE_BOOK, "경기 지급품에 조합법 도감을 넣습니다.");
         backButton(45,()->new ModifierMenu(menus,viewer));
+    }
+
+    private void display(int slot, Material icon, Flag flag, String description) {
+        toggleButton(slot, icon, flag.label, List.of(description, "꺼도 제작과 /조합법은 사용할 수 있습니다."),
+                () -> settings().mode().on(flag), value -> settings().option(flag.key(), value));
     }
 }

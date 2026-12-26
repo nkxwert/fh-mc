@@ -13,7 +13,9 @@ public record ModeRules(boolean soup, Set<Flag> flags, int duration, int delay, 
         NO_REGEN("수프 모드 자연 회복 차단"), POOL("보급 후보에서 추가 추첨",false,false),
         VANILLA("기본 버섯 수프 조합법",true,true), CACTUS("선인장"), COCOA("코코아 콩"),
         POPPY("양귀비"), DANDELION("민들레"), BOTH("양귀비 + 민들레"), SWORD("검이 없을 때 철검 지급"),
-        KEEP_INVENTORY("인벤세이브"), INSTANT_RESPAWN("즉시 리스폰");
+        KEEP_INVENTORY("인벤세이브"), INSTANT_RESPAWN("즉시 리스폰"),
+        RECIPE_CHAT("조합법 채팅 추천", true, true), RECIPE_TOAST("새 조합법 팝업", true, true),
+        RECIPE_BOOK("조합법 도감 자동 지급", true, true);
         public final String label;
         final boolean br, soup;
         Flag(String label) { this(label,false,true); }
