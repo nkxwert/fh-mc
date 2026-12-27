@@ -95,11 +95,15 @@ public final class KitSettings {
      * @param prepSeconds 남은 광물 시간. "광물 시간 동안" 효과의 길이이며, 0 이하(킬타임 중 부활 등)면 그 효과는 주지 않습니다.
      */
     public void apply(Player player, int prepSeconds) {
+        apply(player, prepSeconds, false);
+    }
+
+    public void apply(Player player, int prepSeconds, boolean blockOffhand) {
         player.setLevel(level);
         PlayerInventory inventory = player.getInventory();
         items.forEach((slot, item) -> {
             ItemStack current = inventory.getItem(slot);
-            if (current == null || current.isEmpty()) {
+            if (!(blockOffhand && slot == 40) && (current == null || current.isEmpty())) {
                 inventory.setItem(slot, item.clone());
             } else {
                 inventory.addItem(item.clone()).values()
@@ -158,6 +162,28 @@ public final class KitSettings {
         return migrated;
     }
 
+    void loadOrCopy(KitSettings source) {
+        if (file.exists()) {
+            load(null);
+            return;
+        }
+        copyFrom(source);
+        save();
+    }
+
+    private void copyFrom(KitSettings source) {
+        level = source.level;
+        items.clear();
+        items.putAll(source.items());
+        effects = new ArrayList<>(source.effects);
+    }
+
+    public KitSettings snapshot() {
+        KitSettings copy = new KitSettings(file, log, () -> {});
+        copy.copyFrom(this);
+        return copy;
+    }
+
     private void readFile() {
         YamlConfiguration yaml = YamlConfiguration.loadConfiguration(file);
         level = Math.max(0, yaml.getInt("level", 0));
@@ -171,7 +197,7 @@ public final class KitSettings {
                         items.put(slot, ItemStack.deserializeBytes(bytes));
                     }
                 } catch (RuntimeException e) {
-                    log.warning("kit.yml의 " + key + "번 칸 아이템을 읽지 못해 건너뜁니다: " + e.getMessage());
+                    log.warning(file.getName() + "의 " + key + "번 칸 아이템을 읽지 못해 건너뜁니다: " + e.getMessage());
                 }
             }
         }
@@ -244,7 +270,7 @@ public final class KitSettings {
         try {
             yaml.save(file);
         } catch (IOException e) {
-            log.severe("kit.yml 저장 실패: " + e.getMessage());
+            log.severe(file.getName() + " 저장 실패: " + e.getMessage());
         }
     }
 

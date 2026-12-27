@@ -53,6 +53,7 @@ public class BattleRoyalePlugin extends JavaPlugin {
         PluginManager pm = getServer().getPluginManager();
         pm.registerEvents(new PlayerConnectionListener(game), this);
         pm.registerEvents(new CombatListener(game), this);
+        pm.registerEvents(new kr.fhmc.battleroyale.listener.EquipmentRules(game), this);
         pm.registerEvents(new kr.fhmc.battleroyale.listener.SoupListener(game), this);
         pm.registerEvents(new ChatListener(game), this);
         pm.registerEvents(new RulesListener(game), this);

@@ -1,6 +1,10 @@
 package kr.fhmc.battleroyale.craft;
 
 import kr.fhmc.battleroyale.BattleRoyalePlugin;
+import kr.fhmc.battleroyale.config.ModeRules.Flag;
+import kr.fhmc.battleroyale.listener.EquipmentRules;
+import org.bukkit.event.player.PlayerItemDamageEvent;
+import org.bukkit.event.player.PlayerSwapHandItemsEvent;
 import kr.fhmc.battleroyale.game.GameManager;
 import kr.fhmc.battleroyale.game.GameState;
 import kr.fhmc.battleroyale.gui.MenuListener;
@@ -454,6 +458,12 @@ public class ServerIntegrationTest {
         server.getScheduler().performTicks(2);
         assertTrue(settings.mode().soup());
         assertEquals(Material.CLOCK,rules.getItem(20).getType());
+        assertFalse(settings.mode().arena());
+        assertEquals(Material.FILLED_MAP, rules.getItem(26).getType());
+        click(26);
+        server.getScheduler().performTicks(2);
+        assertTrue(settings.mode().arena());
+        assertEquals(96, settings.mode().mapSize(1200));
         click(20);
         server.getScheduler().performTicks(2);
         assertEquals(1260,settings.mode().duration());
@@ -463,10 +473,14 @@ public class ServerIntegrationTest {
         assertTrue(settings.mode().keepInventory());
         assertEquals(Material.TOTEM_OF_UNDYING, player.getOpenInventory().getItem(23).getType());
         assertTrue(settings.mode().instantRespawn());
-        for (int slot : new int[]{37,38,39}) {
+        for (var flag : java.util.List.of(Flag.BLOCK_HIT, Flag.NO_OFFHAND, Flag.WEAK_AXES, Flag.UNLIMITED_DURABILITY))
+            assertTrue(settings.mode().on(flag));
+        for (int slot : new int[]{40,41,42,43,37,38,39}) {
             click(slot);
             server.getScheduler().performTicks(2);
         }
+        for (var flag : java.util.List.of(Flag.BLOCK_HIT, Flag.NO_OFFHAND, Flag.WEAK_AXES, Flag.UNLIMITED_DURABILITY))
+            assertFalse(settings.mode().on(flag));
         assertFalse(settings.mode().on(kr.fhmc.battleroyale.config.ModeRules.Flag.RECIPE_CHAT));
         assertFalse(settings.mode().on(kr.fhmc.battleroyale.config.ModeRules.Flag.RECIPE_TOAST));
         assertFalse(settings.mode().on(kr.fhmc.battleroyale.config.ModeRules.Flag.RECIPE_BOOK));
@@ -487,6 +501,7 @@ public class ServerIntegrationTest {
         click(19);
         server.getScheduler().performTicks(2);
         assertFalse(settings.mode().soup());
+        assertFalse(settings.mode().arena());
         assertEquals(Material.GRAY_STAINED_GLASS_PANE,player.getOpenInventory().getItem(20).getType());
         click(19);
         server.getScheduler().performTicks(2);
@@ -655,5 +670,160 @@ public class ServerIntegrationTest {
         when(block.getX()).thenReturn(0);
         listener.closeTrapdoor(event);
         verify(event).setUseInteractedBlock(org.bukkit.event.Event.Result.DENY);
+    }
+    @Test void equipmentRulesRespectRoundAndWorld() {
+        var rules = new EquipmentRules(plugin.match);
+        var sword = ItemStack.of(Material.IRON_SWORD);
+        var shield = ItemStack.of(Material.SHIELD);
+        var swap = new PlayerSwapHandItemsEvent(player, shield, sword);
+        rules.swap(swap);
+        assertFalse(swap.isCancelled());
+        soup();
+        rules.swap(swap);
+        assertTrue(swap.isCancelled());
+        for (var type : java.util.List.of(Material.IRON_SWORD, Material.DIAMOND_CHESTPLATE, Material.IRON_PICKAXE)) {
+            var wear = new PlayerItemDamageEvent(player, ItemStack.of(type), 2, 2);
+            rules.wear(wear);
+            assertTrue(wear.isCancelled());
+        }
+        when(plugin.match.worlds().isGameWorld(any())).thenReturn(false);
+        var wear = new PlayerItemDamageEvent(player, sword, 2, 2);
+        rules.wear(wear);
+        assertFalse(wear.isCancelled());
+    }
+
+    @Test void offhandInventoryAndChestSlots() {
+        soup();
+        var rules = new EquipmentRules(plugin.match);
+        var e = mock(InventoryClickEvent.class);
+        when(e.getWhoClicked()).thenReturn(player);
+        when(e.getSlot()).thenReturn(40);
+        when(e.getClickedInventory()).thenReturn(mock(Inventory.class));
+        rules.click(e);
+        verify(e,never()).setCancelled(true);
+        when(e.getClickedInventory()).thenReturn(player.getInventory());
+        rules.click(e);
+        verify(e).setCancelled(true);
+        when(e.getSlot()).thenReturn(1);
+        when(e.getClick()).thenReturn(ClickType.SWAP_OFFHAND);
+        rules.click(e);
+        verify(e,times(2)).setCancelled(true);
+    }
+
+    @Test void offhandKitGoesIntoStorage() {
+        var settings = plugin.menus.settings();
+        settings.load();
+        settings.kit().setItems(java.util.Map.of(40, ItemStack.of(Material.SHIELD)));
+        settings.kit().apply(player,0,true);
+        assertTrue(player.getInventory().getItemInOffHand().isEmpty());
+        assertTrue(player.getInventory().contains(Material.SHIELD));
+    }
+
+    @Test void axeMeleeOnly() {
+        soup();
+        var rules = new EquipmentRules(plugin.match);
+        var hit = mock(EntityDamageByEntityEvent.class);
+        when(hit.getCause()).thenReturn(EntityDamageEvent.DamageCause.ENTITY_ATTACK);
+        when(hit.getDamager()).thenReturn(player);
+        when(hit.getDamage()).thenReturn(9.0);
+        player.getInventory().setItemInMainHand(ItemStack.of(Material.IRON_SWORD));
+        rules.attack(hit);
+        verify(hit,never()).setDamage(anyDouble());
+        player.getInventory().setItemInMainHand(ItemStack.of(Material.IRON_AXE));
+        rules.attack(hit);
+        verify(hit).setDamage(5.0);
+        when(hit.getCause()).thenReturn(EntityDamageEvent.DamageCause.PROJECTILE);
+        rules.attack(hit);
+        verify(hit,times(1)).setDamage(anyDouble());
+    }
+
+    @Test void arenaChunksAreAlignedAndBounded() {
+        var arena = new kr.fhmc.battleroyale.world.MushroomArena();
+        var data = mock(org.bukkit.generator.ChunkGenerator.ChunkData.class);
+        arena.generateNoise(player.getWorld(), new java.util.Random(), 0,0,data);
+        verify(data).setBlock(0,64,0,Material.SEA_LANTERN);
+        verify(data).setBlock(13,70,13,Material.SEA_LANTERN);
+        verify(data).setRegion(13,65,13,14,70,14,Material.BONE_BLOCK);
+        clearInvocations(data);
+        arena.generateNoise(player.getWorld(), new java.util.Random(), -1,-1,data);
+        verify(data).setRegion(3,65,3,4,70,4,Material.BONE_BLOCK);
+        clearInvocations(data);
+        arena.generateNoise(player.getWorld(), new java.util.Random(), 3,0,data);
+        verify(data).setBlock(0,70,0,Material.SEA_LANTERN);
+        assertEquals(65,arena.getFixedSpawnLocation(player.getWorld(),new java.util.Random()).getBlockY());
+    }
+    @Test void separateKitLevelsItemsEffectsAndRoundSnapshot() {
+        var s = plugin.menus.settings();
+        s.load();
+        var battle = s.kit(false);
+        var soupKit = s.kit(true);
+        assertEquals(battle.level(),soupKit.level());
+        battle.setLevel(34);
+        battle.setItems(java.util.Map.of(0,ItemStack.of(Material.STONE_PICKAXE)));
+        battle.setEffects(java.util.List.of());
+        soupKit.setLevel(4);
+        soupKit.setItems(java.util.Map.of(1,ItemStack.of(Material.DIAMOND_SWORD)));
+        soupKit.setEffects(java.util.List.of(new kr.fhmc.battleroyale.config.KitSettings.KitEffect(PotionEffectType.SPEED,0,60)));
+        var snapshot = soupKit.snapshot();
+        soupKit.setLevel(5);
+        s.load();
+        assertEquals(4,snapshot.level());
+        assertEquals(5,soupKit.level());
+        assertEquals(34,battle.level());
+        assertEquals(Material.STONE_PICKAXE,battle.items().get(0).getType());
+        assertEquals(Material.DIAMOND_SWORD,soupKit.items().get(1).getType());
+        assertEquals(PotionEffectType.SPEED,soupKit.effects().getFirst().type());
+        assertTrue(battle.effects().isEmpty());
+    }
+
+    @Test void editOtherKitWithoutSwitchingMatch() {
+        player.setOp(true);
+        player.addAttachment(plugin,"battleroyale.admin",true);
+        var s = plugin.menus.settings();
+        s.load();
+        when(plugin.match.settings()).thenReturn(s);
+        when(plugin.match.state()).thenReturn(GameState.LOBBY);
+        int before = s.kit(false).level();
+        plugin.menus.openMain(player);
+        server.getScheduler().performTicks(2);
+        click(14);
+        server.getScheduler().performTicks(2);
+        click(22);
+        server.getScheduler().performTicks(2);
+        click(13);
+        server.getScheduler().performTicks(2);
+        assertEquals(before,s.kit(false).level());
+        assertEquals(before+1,s.kit(true).level());
+        assertFalse(s.mode().soup());
+    }
+
+    @Test void swordGuardFrontOnceAndExpiry() {
+        soup();
+        var rules = new EquipmentRules(plugin.match);
+        var sword = ItemStack.of(Material.IRON_SWORD);
+        player.getInventory().setItemInMainHand(sword);
+        var use = new PlayerInteractEvent(player,Action.RIGHT_CLICK_AIR,sword,null,
+                org.bukkit.block.BlockFace.SELF,EquipmentSlot.HAND);
+        rules.guard(use);
+        var other = mock(Player.class);
+        var hit = mock(EntityDamageByEntityEvent.class);
+        when(hit.getCause()).thenReturn(EntityDamageEvent.DamageCause.ENTITY_ATTACK);
+        when(hit.getDamager()).thenReturn(other);
+        when(hit.getEntity()).thenReturn(player);
+        when(hit.getDamage()).thenReturn(8.0);
+        var dir = player.getLocation().getDirection();
+        when(other.getLocation()).thenReturn(player.getLocation().subtract(dir));
+        rules.defend(hit);
+        verify(hit,never()).setDamage(anyDouble());
+        when(other.getLocation()).thenReturn(player.getLocation().add(dir));
+        rules.defend(hit);
+        rules.guard(use);
+        rules.defend(hit);
+        verify(hit,times(1)).setDamage(4.0);
+        server.getScheduler().performTicks(10);
+        rules.guard(use);
+        server.getScheduler().performTicks(5);
+        rules.defend(hit);
+        verify(hit,times(1)).setDamage(4.0);
     }
 }

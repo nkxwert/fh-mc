@@ -45,13 +45,16 @@ public final class KitItemEditor extends Menu {
 
     private boolean saved;
 
-    public KitItemEditor(MenuManager menus, Player viewer) {
+    private final boolean soup;
+
+    public KitItemEditor(MenuManager menus, Player viewer, boolean soup) {
         super(menus, viewer);
+        this.soup = soup;
     }
 
     @Override
     protected String title() {
-        return "<dark_gray>지급품 아이템 (닫으면 저장)";
+        return "<dark_gray>" + (soup ? "Soup PvP · " : "배틀로얄 · ") + "지급품 아이템 (닫으면 저장)";
     }
 
     @Override
@@ -71,7 +74,7 @@ public final class KitItemEditor extends Menu {
 
     @Override
     protected void onFirstOpen(Inventory inventory) {
-        Map<Integer, ItemStack> items = settings().kit().items();
+        Map<Integer, ItemStack> items = settings().kit(soup).items();
         for (int i = 0; i <= 40; i++) {
             inventory.setItem(i, items.get(TO_PLAYER_SLOT[i]));
         }
@@ -99,7 +102,7 @@ public final class KitItemEditor extends Menu {
         });
         set(53, ItemBuilder.of(Material.LIME_CONCRETE).name("<green>저장하고 돌아가기").build(), click -> {
             playClick();
-            menus.open(new KitMenu(menus, viewer));
+            menus.open(new KitMenu(menus, viewer, soup));
         });
     }
 
@@ -125,7 +128,7 @@ public final class KitItemEditor extends Menu {
                 items.put(TO_PLAYER_SLOT[i], item.clone());
             }
         }
-        settings().kit().setItems(items);
+        settings().kit(soup).setItems(items);
         menus.unlockKitEditor(viewer);
         Messages.send(viewer, "<green>지급품 아이템을 저장했습니다. <gray>(<count>칸)", ph("count", items.size()));
     }

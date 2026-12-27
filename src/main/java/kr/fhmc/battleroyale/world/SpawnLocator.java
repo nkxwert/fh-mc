@@ -64,7 +64,7 @@ public final class SpawnLocator {
             this.maxAttempts = maxAttempts;
             this.minDistance = minDistance;
             this.hardLimit = Math.max(200, count * maxAttempts * 6);
-            this.planner = new SpawnPlanner(new Random(), 0, 0, mapSize / 2 - EDGE_MARGIN);
+            this.planner = new SpawnPlanner(new Random(), 0, 0, mapSize / 2 - (world.getGenerator() instanceof MushroomArena ? 5 : EDGE_MARGIN));
         }
 
         void next() {
@@ -107,6 +107,7 @@ public final class SpawnLocator {
     /** (x, z) 지표면이 안전하면 그 위 위치를, 아니면 null을 돌려줍니다. */
     static Location safeLocation(World world, SpawnPlanner.Point p) {
         Block ground = world.getHighestBlockAt(p.x(), p.z(), HeightMap.MOTION_BLOCKING_NO_LEAVES);
+        if (world.getGenerator() instanceof MushroomArena && ground.getY() != MushroomArena.FLOOR) return null;
         if (ground.getY() <= world.getMinHeight() || ground.isLiquid() || UNSAFE_GROUND.contains(ground.getType())) {
             return null;
         }

@@ -100,6 +100,7 @@ final class FarmChests {
         for (Box box : boxes) if (distanceSquared(box.location, x, z) < 36) return;
         for(Location loc:origins) if(distanceSquared(loc, x, z) < 9) return;
         Block ground=world.getHighestBlockAt(x,z,HeightMap.MOTION_BLOCKING_NO_LEAVES);
+        if(mode.arena() && ground.getY()!=kr.fhmc.battleroyale.world.MushroomArena.FLOOR) return;
         if(!ground.getType().isSolid() || ground.getY()>=world.getMaxHeight()-2) return;
         Block b=ground.getRelative(0,1,0);
         if(!b.isEmpty() || !b.getRelative(0,1,0).isEmpty()) return;

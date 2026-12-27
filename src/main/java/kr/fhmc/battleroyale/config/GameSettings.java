@@ -39,7 +39,7 @@ public final class GameSettings {
 
     private final JavaPlugin plugin;
     private final List<Runnable> listeners = new CopyOnWriteArrayList<>();
-    private final KitSettings kit;
+    private final KitSettings kit, soupKit;
     private final SupplySettings supply;
 
     // 로비
@@ -103,6 +103,7 @@ public final class GameSettings {
 
     public GameSettings(JavaPlugin plugin) {
         this.plugin = plugin;
+        this.soupKit = new KitSettings(new File(plugin.getDataFolder(), "kit-soup.yml"), plugin.getLogger(), this::notifyListeners);
         this.kit = new KitSettings(new File(plugin.getDataFolder(), "kit.yml"), plugin.getLogger(), this::notifyListeners);
         this.supply = new SupplySettings(new File(plugin.getDataFolder(), "supply.yml"), plugin.getLogger(), this::notifyListeners);
     }
@@ -119,7 +120,7 @@ public final class GameSettings {
 
     // ───────────────────────── 읽기 ─────────────────────────
 
-    /** config.yml과 kit.yml을 (다시) 읽어 들입니다. */
+    /** config.yml과 두 모드의 지급품을 (다시) 읽어 들입니다. */
     public void load() {
         plugin.saveDefaultConfig();
         plugin.reloadConfig();
@@ -186,6 +187,7 @@ public final class GameSettings {
             c.set("kit", null);
             plugin.saveConfig();
         }
+        soupKit.loadOrCopy(kit);
         notifyListeners();
     }
 
@@ -574,7 +576,8 @@ public final class GameSettings {
     public List<TeamColor> teamColors() { return teamColors; }
     public boolean teamChat() { return teamChat; }
     public boolean friendlyFire() { return friendlyFire; }
-    public KitSettings kit() { return kit; }
+    public KitSettings kit() { return kit(mode().soup()); }
+    public KitSettings kit(boolean soup) { return soup ? soupKit : kit; }
     public SupplySettings supply() { return supply; }
     public Set<String> enabledModifiers() { return Set.copyOf(enabledModifiers); }
     public boolean isModifierEnabled(String id) { return enabledModifiers.contains(id); }

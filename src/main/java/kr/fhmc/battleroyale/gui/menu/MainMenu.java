@@ -60,7 +60,7 @@ public final class MainMenu extends Menu {
         category(13, Material.WHITE_BANNER, "팀 설정", "개인전/팀전 · 팀 수 · 인원 · 색 · 아군 공격", settings,
                 () -> new TeamMenu(menus, viewer));
         category(14, Material.CHEST, "지급품 편집", "아이템 · 레벨 · 포션 효과", settings,
-                () -> new KitMenu(menus, viewer));
+                () -> new KitMenu(menus, viewer, settings().mode().soup()));
         category(15, Material.ENCHANTED_BOOK, "특수 규칙", "Soup PvP · 기능 설정 · 공격 속도 · 화로 속도", settings,
                 () -> new ModifierMenu(menus, viewer));
         category(16, Material.BLAZE_ROD, "실시간 개입", "자기장 · 보급 · 부활 · 텔레포트 · 탈락 · 공지",

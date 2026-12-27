@@ -26,13 +26,16 @@ public final class KitEffectMenu extends Menu {
     static final int MAX_AMPLIFIER = 9;
     static final int MAX_SECONDS = 3600;
 
-    public KitEffectMenu(MenuManager menus, Player viewer) {
+    private final boolean soup;
+
+    public KitEffectMenu(MenuManager menus, Player viewer, boolean soup) {
         super(menus, viewer);
+        this.soup = soup;
     }
 
     @Override
     protected String title() {
-        return "<dark_gray>지급품 포션 효과";
+        return "<dark_gray>" + (soup ? "Soup PvP · " : "배틀로얄 · ") + "지급품 포션 효과";
     }
 
     @Override
@@ -42,7 +45,7 @@ public final class KitEffectMenu extends Menu {
 
     @Override
     protected void draw() {
-        KitSettings kit = settings().kit();
+        KitSettings kit = settings().kit(soup);
         List<KitEffect> effects = kit.effects();
         set(4, ItemBuilder.of(Material.BREWING_STAND).name("<gold>포션 효과")
                 .lore("광물 시간이 시작될 때 적용됩니다.", "지속 시간이 0이면 광물 시간 동안 유지됩니다.").build());
@@ -77,10 +80,10 @@ public final class KitEffectMenu extends Menu {
                         return null;
                     }, this);
                     case CONTROL_DROP -> {
-                        List<KitEffect> list = new ArrayList<>(settings().kit().effects());
+                        List<KitEffect> list = new ArrayList<>(settings().kit(soup).effects());
                         if (index < list.size()) {
                             list.remove(index);
-                            settings().kit().setEffects(list);
+                            settings().kit(soup).setEffects(list);
                         }
                     }
                     default -> {
@@ -94,17 +97,17 @@ public final class KitEffectMenu extends Menu {
         if (effects.size() < slots.length) {
             set(49, ItemBuilder.of(Material.LIME_DYE).name("<green>효과 추가").lore("목록에서 효과를 고릅니다.").build(), click -> {
                 playClick();
-                menus.open(new EffectPickerMenu(menus, viewer, 0));
+                menus.open(new EffectPickerMenu(menus, viewer, soup, 0));
             });
         }
-        backButton(45, () -> new KitMenu(menus, viewer));
+        backButton(45, () -> new KitMenu(menus, viewer, soup));
     }
 
     private void update(int index, UnaryOperator<KitEffect> change) {
-        List<KitEffect> list = new ArrayList<>(settings().kit().effects());
+        List<KitEffect> list = new ArrayList<>(settings().kit(soup).effects());
         if (index < list.size()) {
             list.set(index, change.apply(list.get(index)));
-            settings().kit().setEffects(list);
+            settings().kit(soup).setEffects(list);
         }
     }
 

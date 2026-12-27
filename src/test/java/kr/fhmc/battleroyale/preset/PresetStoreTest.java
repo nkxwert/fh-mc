@@ -43,6 +43,9 @@ class PresetStoreTest {
 
         PresetStore store = new PresetStore(new File(dir, "presets"));
         YamlConfiguration c = config();
+        File soup = new File(dir, "kit-soup.yml");
+        k.set("level", 7);
+        k.save(soup);
         store.save("테스트 1", c, kit, supply, 123L);
         assertTrue(store.exists("테스트 1"));
 
@@ -57,6 +60,7 @@ class PresetStoreTest {
         k.set("level", 0);
         k.save(kit);
         new YamlConfiguration().save(supply);
+        new YamlConfiguration().save(soup);
 
         PresetStore.Preset preset = store.get("테스트 1").orElseThrow();
         assertTrue(preset.hasKit());
@@ -74,6 +78,7 @@ class PresetStoreTest {
         assertEquals(600, ((Number) c.getMapList("border.phases").get(0).get("target")).intValue());
         assertEquals(9, c.getInt("lobby.min-players"), "로비 설정은 프리셋에 없음");
         assertEquals(1, c.getInt("stats.kd-min-games"), "전적 설정은 프리셋에 없음");
+        assertEquals(7, YamlConfiguration.loadConfiguration(soup).getInt("level"));
         assertEquals(30, YamlConfiguration.loadConfiguration(kit).getInt("level"));
         assertEquals("AAAA", YamlConfiguration.loadConfiguration(kit).getString("items.0"));
         assertEquals(4, YamlConfiguration.loadConfiguration(supply).getInt("picks"));

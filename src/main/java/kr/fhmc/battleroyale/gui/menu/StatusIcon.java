@@ -37,7 +37,7 @@ final class StatusIcon {
             }
         }
         lore.add("");
-        lore.add("<dark_gray>다음 판: " + (mode.soup()?"Soup PvP · ":"") + s.teamMode().displayName() + " · 맵 " + s.mapSize()
+        lore.add("<dark_gray>다음 판: " + (mode.soup()?"Soup PvP · ":"") + s.teamMode().displayName() + " · 맵 " + (mode.arena() ? "버섯 아레나 96" : s.mapSize())
                 + (mode.soup()?" · "+(mode.duration()==0?"무제한":TimeFormat.korean(mode.duration())):" · 광물 시간 " + TimeFormat.korean(s.prepSeconds())));
         return ItemBuilder.of(Material.NETHER_STAR).name("<gold>현재 상태").lore(lore).build();
     }

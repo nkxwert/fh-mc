@@ -56,6 +56,11 @@ public final class ModifierMenu extends Menu {
                         "끄면 배틀로얄 규칙으로 돌아갑니다.", "아래 기능 설정에서 조합법과 부활을 조절하세요."),
                 () -> s.mode().soup(), s::selectSoup);
         if (soup) {
+            cycleButton(26, Material.FILLED_MAP, "Soup PvP 맵",
+                    List.of("버섯 아레나 · 96×96, 대칭 엄폐물과 중앙 광장", "매 판 새로 생성하며 파밍 상자 설정을 따릅니다."),
+                    new Boolean[]{false, true}, () -> s.mode().arena(),
+                    value -> { if (s.mode().soup()) s.option("arena", value); },
+                    arena -> arena ? "버섯 아레나" : "기존 맵 설정");
             numberButton(20, Material.CLOCK, "Soup PvP 경기 시간",
                     List.of("0초는 무제한 · 동점은 무승부", "진행 중에는 게임 제어에서 남은 시간을 변경하세요."),
                     NumberSpec.seconds(0, 86400, 60, 300), () -> s.mode().duration(),

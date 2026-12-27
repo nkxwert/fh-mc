@@ -1,5 +1,7 @@
 # FHBattleRoyale
 
+**v0.8.0** — [모드별 지급품, 블럭힛, 장비 규칙, 버섯 아레나](docs/SOUP.md)
+
 **v0.7.7** — [Soup PvP 수영과 나무 아래 이동 멈춤 수정](docs/SOUP.md)
 
 **v0.7.4** — [Soup PvP 즉시 리스폰](docs/SOUP.md) · 관전 대기 없이 전투 복귀
@@ -99,7 +101,8 @@ ONLINE_MODE=false ./scripts/run-server.sh   # 정품 인증 끄기(한 PC에서 
 | 파일 | 내용 |
 |---|---|
 | `config.yml` | 모든 설정(항목마다 한국어 설명). GUI에서 바꾸면 즉시 저장 |
-| `kit.yml` | 기본 지급품(GUI로 편집) |
+| `kit.yml` | 배틀로얄 지급품 |
+| `kit-soup.yml` | Soup PvP 지급품 |
 | `supply.yml` | 보급 상자 후보 아이템(GUI로 편집) |
 | `presets/<이름>.yml` | 프리셋. 파일째 다른 서버로 복사해도 됩니다. 서버 로케일이 한글 파일 이름을 못 쓰면 `preset_16진수.yml`로 저장되고, 이름은 파일 안 `name:`으로 구분합니다 |
 | `stats.db` | 전적(SQLite) |

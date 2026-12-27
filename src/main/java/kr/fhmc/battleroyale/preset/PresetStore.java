@@ -104,6 +104,8 @@ public final class PresetStore {
         }
         if (kitFile != null && kitFile.exists()) {
             copy(YamlConfiguration.loadConfiguration(kitFile), out.createSection("kit"));
+            File soup = new File(kitFile.getParentFile(), "kit-soup.yml");
+            if (soup.exists()) copy(YamlConfiguration.loadConfiguration(soup), out.createSection("soup-kit"));
         }
         if (supplyFile != null && supplyFile.exists()) {
             copy(YamlConfiguration.loadConfiguration(supplyFile), out.createSection("supply"));
@@ -127,6 +129,8 @@ public final class PresetStore {
             }
         }
         writeSection(yaml.getConfigurationSection("kit"), kitFile);
+        if (kitFile != null) writeSection(yaml.getConfigurationSection("soup-kit"),
+                new File(kitFile.getParentFile(), "kit-soup.yml"));
         writeSection(yaml.getConfigurationSection("supply"), supplyFile);
     }
 

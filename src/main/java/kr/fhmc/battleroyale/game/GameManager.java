@@ -97,6 +97,7 @@ public final class GameManager {
     private int initialCount;
     /** 이번 판에 고정된 설정(게임 시작 시 복사) */
     private volatile RoundConfig round;
+    private kr.fhmc.battleroyale.config.KitSettings roundKit;
     private WinCondition winCondition = new SoloWinCondition();
 
     private volatile GamePhase phase;
@@ -287,6 +288,7 @@ public final class GameManager {
             }
         }
         round = config;
+        roundKit = settings.kit(config.mode().soup()).snapshot();
         loading = true;
         int token = ++loadingToken;
         int spawnCount = layout == null ? players.size() : (int) layout.stream().filter(t -> !t.isEmpty()).count();
@@ -314,7 +316,7 @@ public final class GameManager {
         }
         World world;
         try {
-            world = worlds.create(settings);
+            world = worlds.create(settings, round.mode());
         } catch (RuntimeException e) {
             loading = false;
             round = null;
@@ -323,7 +325,9 @@ public final class GameManager {
             return;
         }
         Messages.broadcast("<yellow>안전한 시작 지점을 찾는 중입니다...");
-        spawnLocator.find(world, spawnCount, settings.mapSize(), settings.spawnMinDistance(), settings.spawnMaxAttempts())
+        int distance = settings.spawnMinDistance();
+        if (round.mode().arena()) distance = Math.min(16, distance);
+        spawnLocator.find(world, spawnCount, round.mode().mapSize(settings.mapSize()), distance, settings.spawnMaxAttempts())
                 .whenComplete((spawns, error) -> {
                     if (token != loadingToken) {
                         return; // 그 사이 강제 종료됨
@@ -716,11 +720,11 @@ public final class GameManager {
             default -> round().prepSeconds();
         };
         if (kept) {
-            settings.kit().applyEffects(player, prepLeft);
+            roundKit.applyEffects(player, prepLeft);
             modifiers.applyTo(player);
             return;
         }
-        settings.kit().apply(player, prepLeft);
+        roundKit.apply(player, prepLeft, round.mode().on(Flag.NO_OFFHAND));
         modifiers.applyTo(player);
         if (round.mode().on(Flag.SWORD)) {
             var inv = player.getInventory();
@@ -744,7 +748,7 @@ public final class GameManager {
         for (Participant part : participants.values()) {
             Player player = Bukkit.getPlayer(part.id());
             if (player != null && part.alive()) {
-                settings.kit().removePrepEffects(player);
+                roundKit.removePrepEffects(player);
             }
         }
     }

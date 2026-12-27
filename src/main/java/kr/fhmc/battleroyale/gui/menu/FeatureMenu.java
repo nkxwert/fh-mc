@@ -19,7 +19,7 @@ final class FeatureMenu extends Menu {
         int slot=0;
         for(Flag f:Flag.values()) {
             if (f == KEEP_INVENTORY || f == INSTANT_RESPAWN || f == RECIPE_CHAT
-                    || f == RECIPE_TOAST || f == RECIPE_BOOK) continue;
+                    || f == RECIPE_TOAST || f == RECIPE_BOOK || f == BLOCK_HIT || f == ARENA || f == NO_OFFHAND || f == WEAK_AXES || f == UNLIMITED_DURABILITY) continue;
             List<String> notes=switch(f) {
                 case POOL -> List.of("실시간 개입의 보급 후보와 추첨 수를 사용합니다.","같은 아이템을 여러 칸에 넣으면 확률이 올라갑니다.");
                 case CACTUS,COCOA,POPPY,DANDELION,BOTH -> List.of("수프 추가 조합법이 켜져 있을 때 그릇과 조합");
@@ -53,7 +53,16 @@ final class FeatureMenu extends Menu {
         display(37, Material.PAPER, RECIPE_CHAT, "재료를 주웠을 때 채팅에 제작 추천을 표시합니다.");
         display(38, Material.KNOWLEDGE_BOOK, RECIPE_TOAST, "새 조합법을 발견하면 화면에 알림을 띄웁니다.");
         display(39, Material.BOOK, RECIPE_BOOK, "경기 지급품에 조합법 도감을 넣습니다.");
+        rule(40, Material.DIAMOND_SWORD, BLOCK_HIT, "검 우클릭 후 0.25초 동안 정면 근접 공격 1회 피해 절반 · 재사용 0.5초");
+        rule(41, Material.SHIELD, NO_OFFHAND, "F키와 보조 손 장착을 막고 왼손 지급품은 가방에 넣습니다.");
+        rule(42, Material.IRON_AXE, WEAK_AXES, "일반 근접 공격 시 같은 재질의 검보다 기본 피해가 1 낮습니다.");
+        rule(43, Material.ANVIL, UNLIMITED_DURABILITY, "무기, 도구, 갑옷의 사용 내구도가 줄지 않습니다.");
         backButton(45,()->new ModifierMenu(menus,viewer));
+    }
+
+    private void rule(int slot, Material icon, Flag flag, String description) {
+        toggleButton(slot, icon, flag.label, List.of(description),
+                () -> settings().mode().on(flag), value -> settings().option(flag.key(), value));
     }
 
     private void display(int slot, Material icon, Flag flag, String description) {

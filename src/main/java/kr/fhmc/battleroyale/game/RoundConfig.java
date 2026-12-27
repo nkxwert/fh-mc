@@ -32,7 +32,9 @@ public record RoundConfig(int prepSeconds, int killSeconds, int endSeconds, int 
         var mods=new java.util.HashSet<>(s.enabledModifiers());
         if(m.on(NO_REGEN)) mods.add("no_regen");
         return new RoundConfig(m.on(PREP)?s.prepSeconds():4, m.soup()?m.duration():s.killSeconds(), s.endSeconds(), s.reconnectSeconds(), s.returnSeconds(),
-                s.borderStartSize(), s.borderPhases(),
+                m.arena() ? Math.min(96, s.borderStartSize()) : s.borderStartSize(),
+                m.arena() ? s.borderPhases().stream().map(b -> new BorderPhase(b.waitSeconds(),
+                        Math.min(96, b.targetSize()), b.shrinkSeconds())).toList() : s.borderPhases(),
                 s.borderBaseDamage(), s.borderWarningDistance(), s.borderWarningSeconds(), s.borderOutsideAlert(),
                 s.teamMode(), s.teamChat(), s.friendlyFire(),
                 mods, m.on(RAPID)?1024:s.attackSpeed(), s.furnaceSpeed(), s.randomEventSeconds(),

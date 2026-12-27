@@ -73,7 +73,7 @@ public final class GameWorldManager {
     }
 
     /** 설정대로 새 게임 월드를 만듭니다. (메인 스레드에서 호출, 수 초 걸릴 수 있음) */
-    public World create(GameSettings settings) {
+    public World create(GameSettings settings, kr.fhmc.battleroyale.config.ModeRules mode) {
         long seed = settings.resolveSeed();
         String name = PREFIX + System.currentTimeMillis();
 
@@ -81,8 +81,10 @@ public final class GameWorldManager {
                 .seed(seed)
                 .environment(World.Environment.NORMAL)
                 .type(WorldType.NORMAL)
-                .generateStructures(true);
-        if (settings.oreMultiplier() != 1.0) {
+                .generateStructures(!mode.arena());
+        if (mode.arena()) {
+            creator.generator(new MushroomArena());
+        } else if (settings.oreMultiplier() != 1.0) {
             creator.generator(new GameChunkGenerator(List.of(new OrePopulator(settings.oreMultiplier()))));
         }
 
@@ -105,7 +107,7 @@ public final class GameWorldManager {
 
         WorldBorder border = world.getWorldBorder();
         border.setCenter(0.5, 0.5);
-        border.setSize(settings.mapSize());
+        border.setSize(mode.mapSize(settings.mapSize()));
         border.setDamageAmount(settings.borderDamageAmount());
         border.setDamageBuffer(settings.borderDamageBuffer());
         border.setWarningDistance(settings.borderWarningDistance());
@@ -127,7 +129,7 @@ public final class GameWorldManager {
                 nether.setGameRule(GameRules.SHOW_DEATH_MESSAGES, false);
                 nether.setGameRule(GameRules.LOCATOR_BAR, false);
                 nether.setGameRule(GameRules.SPECTATORS_GENERATE_CHUNKS, false);
-                nether.getWorldBorder().setSize(Math.max(1, settings.mapSize() / 8.0));
+                nether.getWorldBorder().setSize(Math.max(1, mode.mapSize(settings.mapSize()) / 8.0));
                 syncNether();
                 plugin.getLogger().info("게임 지옥 생성 완료: " + nether.getName());
             }

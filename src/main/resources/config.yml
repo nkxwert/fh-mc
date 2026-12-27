@@ -114,6 +114,11 @@ rules:
     chests: true
     rapid: true
     sword: true
+    no_offhand: true
+    block_hit: true
+    weak_axes: true
+    unlimited_durability: true
+    arena: false
     # 사망 시 인벤토리·장비·경험치 보존. 부활 지급품은 중복 지급하지 않습니다.
     keep_inventory: true
     # 무한 부활 사용 시 관전 대기 없이 복귀합니다. 끄면 delay를 적용합니다.
