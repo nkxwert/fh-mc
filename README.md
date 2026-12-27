@@ -1,5 +1,7 @@
 # FHBattleRoyale
 
+**v0.8.1** — [왼손 아이템 꺼내기와 블럭힛 판정 수정](docs/SOUP.md)
+
 **v0.8.0** — [모드별 지급품, 블럭힛, 장비 규칙, 버섯 아레나](docs/SOUP.md)
 
 **v0.7.7** — [Soup PvP 수영과 나무 아래 이동 멈춤 수정](docs/SOUP.md)

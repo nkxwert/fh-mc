@@ -36,11 +36,19 @@ public final class EquipmentRules implements Listener {
 
     @EventHandler(ignoreCancelled=true)
     public void click(InventoryClickEvent e) {
-        if (e.getWhoClicked() instanceof Player p && (e.getClick() == ClickType.SWAP_OFFHAND
-                || (e.isShiftClick() && e.getView().getType() == InventoryType.CRAFTING
-                    && e.getCurrentItem() != null && e.getCurrentItem().getType() == Material.SHIELD)
-                || (e.getSlot() == 40 && e.getClickedInventory() instanceof PlayerInventory))
-                && enabled(p, Flag.NO_OFFHAND)) e.setCancelled(true);
+        if (!(e.getWhoClicked() instanceof Player p)) return;
+        if (e.getSlot() == 40 && e.getClickedInventory() instanceof PlayerInventory) {
+            // 이미 든 아이템은 꺼낼 수 있지만 교환이나 새 장착은 금지한다.
+            InventoryAction action = e.getAction();
+            if (action != null && switch (action) {
+                case PICKUP_ALL, PICKUP_HALF, PICKUP_ONE, PICKUP_SOME,
+                     MOVE_TO_OTHER_INVENTORY, DROP_ALL_SLOT, DROP_ONE_SLOT -> true;
+                default -> false;
+            }) return;
+        } else if (e.getClick() != ClickType.SWAP_OFFHAND
+                && !(e.isShiftClick() && e.getView().getType() == InventoryType.CRAFTING
+                    && e.getCurrentItem() != null && e.getCurrentItem().getType() == Material.SHIELD)) return;
+        if (enabled(p, Flag.NO_OFFHAND)) e.setCancelled(true);
     }
 
     @EventHandler(ignoreCancelled=true)
@@ -74,11 +82,19 @@ public final class EquipmentRules implements Listener {
         guards.put(p.getUniqueId(), new Guard(now, p.getInventory().getHeldItemSlot(), false));
     }
 
+    @EventHandler(priority=EventPriority.MONITOR, ignoreCancelled=true)
+    public void changeSlot(PlayerItemHeldEvent e) {
+        if (e.getPreviousSlot() == e.getNewSlot()) return;
+        // 재사용 대기 시간은 유지하고 남은 방어만 해제한다.
+        guards.computeIfPresent(e.getPlayer().getUniqueId(),
+                (id, g) -> g.spent() ? g : new Guard(g.tick(), g.slot(), true));
+    }
+
     @EventHandler(ignoreCancelled=true, priority=EventPriority.HIGHEST)
     public void defend(EntityDamageByEntityEvent e) {
         if (e.getCause() != DamageCause.ENTITY_ATTACK || !(e.getEntity() instanceof Player p)) return;
         Guard g = guards.get(p.getUniqueId());
-        if (g == null || g.spent() || Bukkit.getCurrentTick() - g.tick() >= 5
+        if (g == null || g.spent() || Bukkit.getCurrentTick() - g.tick() >= 5 || e.getDamage() <= 0
                 || !enabled(p, Flag.BLOCK_HIT) || game.isPaused()
                 || p.getInventory().getHeldItemSlot() != g.slot()
                 || !p.getInventory().getItemInMainHand().getType().name().endsWith("_SWORD")) return;

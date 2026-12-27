@@ -698,6 +698,7 @@ public class ServerIntegrationTest {
         var e = mock(InventoryClickEvent.class);
         when(e.getWhoClicked()).thenReturn(player);
         when(e.getSlot()).thenReturn(40);
+        when(e.getAction()).thenReturn(InventoryAction.PLACE_ALL);
         when(e.getClickedInventory()).thenReturn(mock(Inventory.class));
         rules.click(e);
         verify(e,never()).setCancelled(true);
@@ -825,5 +826,115 @@ public class ServerIntegrationTest {
         server.getScheduler().performTicks(5);
         rules.defend(hit);
         verify(hit,times(1)).setDamage(4.0);
+    }
+
+    @Test void canEmptyBlockedOffhandWithoutPuttingSomethingIn() {
+        soup();
+        var rules = new EquipmentRules(plugin.match);
+        var e = mock(InventoryClickEvent.class);
+        when(e.getWhoClicked()).thenReturn(player);
+        when(e.getSlot()).thenReturn(40);
+        when(e.getClickedInventory()).thenReturn(player.getInventory());
+        when(e.getCurrentItem()).thenReturn(ItemStack.of(Material.SHIELD));
+        when(e.getAction()).thenReturn(InventoryAction.PICKUP_ALL);
+        rules.click(e);
+        verify(e,never()).setCancelled(true);
+        when(e.getAction()).thenReturn(InventoryAction.SWAP_WITH_CURSOR);
+        rules.click(e);
+        verify(e).setCancelled(true);
+    }
+
+    private EntityDamageByEntityEvent guardedHit(EquipmentRules rules) {
+        soup();
+        server.getPluginManager().registerEvents(rules,plugin);
+        use(ItemStack.of(Material.IRON_SWORD));
+        var other = mock(Player.class);
+        var hit = mock(EntityDamageByEntityEvent.class);
+        when(hit.getCause()).thenReturn(EntityDamageEvent.DamageCause.ENTITY_ATTACK);
+        when(hit.getDamager()).thenReturn(other);
+        when(hit.getEntity()).thenReturn(player);
+        when(other.getLocation()).thenReturn(player.getLocation().add(player.getLocation().getDirection()));
+        return hit;
+    }
+
+    @Test void blockHitSurvivesZeroDamage() {
+        var rules = new EquipmentRules(plugin.match);
+        var hit = guardedHit(rules);
+        when(hit.getDamage()).thenReturn(0.0);
+        rules.defend(hit);
+        when(hit.getDamage()).thenReturn(8.0);
+        rules.defend(hit);
+        verify(hit).setDamage(4.0);
+    }
+
+    @Test void blockHitEndsOnWeaponSwitchWithoutRefreshingCooldown() {
+        var rules = new EquipmentRules(plugin.match);
+        var hit = guardedHit(rules);
+        when(hit.getDamage()).thenReturn(8.0);
+        for (int i : new int[]{0,1}) server.getPluginManager().callEvent(
+                new org.bukkit.event.player.PlayerItemHeldEvent(player,i,1-i));
+        use(ItemStack.of(Material.IRON_SWORD));
+        rules.defend(hit);
+        verify(hit,never()).setDamage(anyDouble());
+    }
+
+    @Test void soupKitOnlyCopiesLegacyOnce() {
+        var settings = plugin.menus.settings();
+        settings.load();
+        settings.kit(false).setLevel(71);
+        // Only remove the temporary MockBukkit file to simulate a server upgrade.
+        assertTrue(new java.io.File(plugin.getDataFolder(),"kit-soup.yml").delete());
+        settings.load();
+        assertEquals(71,settings.kit(true).level());
+        settings.kit(false).setLevel(2);
+        settings.load();
+        assertEquals(71,settings.kit(true).level());
+    }
+
+    @Test void kitEditorKeepsItsModeAcrossAdminSwitch() {
+        var settings = plugin.menus.settings();
+        settings.load();
+        var editor = new kr.fhmc.battleroyale.gui.menu.KitItemEditor(plugin.menus,player,true);
+        settings.selectSoup(true);
+        plugin.menus.open(editor);
+        server.getScheduler().performTicks(2);
+        player.getOpenInventory().getTopInventory().setItem(27,ItemStack.of(Material.DIAMOND_SWORD));
+        settings.selectSoup(false);
+        server.getScheduler().performTicks(2);
+        player.closeInventory();
+        assertEquals(Material.DIAMOND_SWORD, settings.kit(true).items().get(0).getType());
+        assertEquals(Material.ENCHANTING_TABLE, settings.kit(false).items().get(0).getType());
+    }
+    @Test void arenaFloorWallsAndSymmetryAcrossAllChunks() {
+        var arena = new kr.fhmc.battleroyale.world.MushroomArena();
+        var map = new Material[112][112][12];
+        int[] origin = new int[2];
+        var data = mock(org.bukkit.generator.ChunkGenerator.ChunkData.class, invocation -> {
+            boolean single = invocation.getMethod().getName().equals("setBlock");
+            int x = invocation.getArgument(0), y = invocation.getArgument(1), z = invocation.getArgument(2);
+            int endX = single ? x+1 : invocation.getArgument(3);
+            int endY = single ? y+1 : invocation.getArgument(4);
+            int endZ = single ? z+1 : invocation.getArgument(5);
+            assertTrue(x>=0 && endX<=16 && z>=0 && endZ<=16);
+            for (int i=x; i<endX; i++) for (int j=z; j<endZ; j++) for (int h=y; h<endY; h++)
+                map[origin[0]+i][origin[1]+j][h-62] = invocation.getArgument(single ? 3 : 6);
+            return null;
+        });
+        var random = new java.util.Random(1);
+        for (int x=-3; x<=3; x++) for (int z=-3; z<=3; z++) {
+            origin[0] = (x+3)*16;
+            origin[1] = (z+3)*16;
+            arena.generateNoise(player.getWorld(),random,x,z,data);
+        }
+        for (int i=0; i<=96; i++) for (int j=0; j<=96; j++) {
+            assertEquals(Material.BEDROCK,map[i][j][0]);
+            assertNotNull(map[i][j][2]);
+            assertArrayEquals(map[i][j],map[96-j][i]);
+            if (i==0 || j==0 || i==96 || j==96) {
+                for (int h=3; h<=8; h++) assertNotNull(map[i][j][h]);
+            }
+        }
+        assertNull(map[48][48][3]);
+        assertNull(map[48][48][4]);
     }
 }
