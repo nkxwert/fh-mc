@@ -637,24 +637,30 @@ public final class GameManager {
             Messages.send(by, "<red>접속 중인 플레이어만 부활시킬 수 있습니다.");
             return;
         }
-        int size = (int) Math.max(60, world.getWorldBorder().getSize());
+        int life = part.deaths();
+        int size = (int) Math.max(1, world.getWorldBorder().getSize());
         spawnLocator.find(world, 1, size, 0, 40).whenComplete((spots, error) -> {
-            if (!state().isRunning() || participants.get(id) != part || part.alive()
+            if (!state().isRunning() || participants.get(id) != part || part.alive() || part.deaths() != life
                     || !player.isOnline() || player.isDead()) {
                 return;
             }
             Location spot = error == null ? spots.getFirst()
                     : world.getHighestBlockAt(0, 0, HeightMap.MOTION_BLOCKING_NO_LEAVES).getLocation().add(0.5, 1, 0.5);
+            // SpawnLocator가 청크를 로드한 뒤에만 부활을 확정한다.
+            if (!world.getWorldBorder().isInside(spot) || !player.teleport(spot)
+                    || !Worlds.same(player.getWorld(), world)) {
+                Messages.send(by, "<red>부활 위치로 이동할 수 없습니다. 다시 시도하세요.");
+                return;
+            }
+            if (!state().isRunning() || participants.get(id) != part || part.alive() || part.deaths() != life
+                    || !player.isOnline() || player.isDead()) return;
             part.revive();
             part.markOnline();
             teamPlacement.remove(part.team());
             boolean kept = retention.consume(id);
             respawns.remove(id);
             prepare(player, kept);
-            player.teleportAsync(spot).thenRun(() -> {
-                if (state().isRunning() && participants.get(id) == part && part.alive() && player.isOnline())
-                    equip(player, kept);
-            });
+            equip(player, kept);
             Messages.title(player, "<green><bold>부활!</bold>", "<gray>관리자가 부활시켰습니다");
             Messages.broadcast("<green>✚</green> <name>님이 부활했습니다. <dark_gray>(생존 <alive>명)",
                     ph("name", coloredName(part)), ph("alive", aliveCount()));
@@ -993,6 +999,7 @@ public final class GameManager {
         if (!state().isRunning() || part == null || !part.alive()) {
             return;
         }
+        if (state() == GameState.PREP) unfreeze(part.id());
         event.deathMessage(null);
         deathLocations.put(player.getUniqueId(), player.getLocation());
         retention.onDeath(event, round.mode());

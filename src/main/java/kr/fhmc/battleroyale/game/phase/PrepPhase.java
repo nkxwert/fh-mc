@@ -4,6 +4,7 @@ import kr.fhmc.battleroyale.game.GameManager;
 import kr.fhmc.battleroyale.game.GameState;
 import kr.fhmc.battleroyale.game.Participant;
 import kr.fhmc.battleroyale.util.Messages;
+import kr.fhmc.battleroyale.util.Worlds;
 import kr.fhmc.battleroyale.util.TimeFormat;
 import org.bukkit.Bukkit;
 import org.bukkit.GameRules;
@@ -45,14 +46,7 @@ public final class PrepPhase extends GamePhase {
             if (player == null || spawn == null) {
                 continue;
             }
-            game.prepare(player);
-            // 도착 후 3초 카운트다운 동안 제자리(청크 로딩이 늦은 사람도 공정하게 출발)
-            game.freeze(participant.id(), COUNTDOWN + 2);
-            player.teleportAsync(spawn).thenRun(() -> {
-                if (game.participant(participant.id()) != participant || !game.state().isRunning() || !player.isOnline()) return;
-                game.equip(player);
-                countdown(player, participant, prepSeconds);
-            });
+            place(player, participant, spawn, prepSeconds);
         }
         // 참가자가 아닌 접속자(로딩 중 접속 등)는 관전
         for (Player player : Bukkit.getOnlinePlayers()) {
@@ -69,15 +63,44 @@ public final class PrepPhase extends GamePhase {
                 ph("time", TimeFormat.korean(prepSeconds)), ph("mode", mode), ph("count", game.participants().size()));
     }
 
+    void place(Player player, Participant participant, Location spawn, int prepSeconds) {
+        game.prepare(player);
+        int life = participant.deaths();
+        UUID id = participant.id();
+        game.freeze(id, COUNTDOWN + 2);
+        player.teleportAsync(spawn).whenComplete((arrived, error) -> {
+            if (game.participant(id) != participant || !game.state().isRunning()) return;
+            if (!participant.alive() || participant.deaths() != life || !player.isOnline() || player.isDead()) {
+                game.unfreeze(id);
+                return;
+            }
+            if (error != null || !Boolean.TRUE.equals(arrived) || !Worlds.same(player.getWorld(), world)) {
+                game.unfreeze(id);
+                game.eliminate(participant, null, "시작 지점 이동 실패");
+                if (game.state().isRunning()) game.makeSpectator(player);
+                return;
+            }
+            game.equip(player);
+            if (game.phase() == this) countdown(player, participant, prepSeconds);
+        });
+    }
+
+    @Override
+    public void exit() {
+        // 준비 단계를 건너뛰거나 이동이 늦어져도 전투 중에는 묶이지 않는다.
+        spawns.keySet().forEach(game::unfreeze);
+    }
+
     private static final int COUNTDOWN = 3;
 
     /** 3, 2, 1 → 시작! */
     private void countdown(Player player, Participant participant, int prepSeconds) {
+        int life = participant.deaths();
         game.freeze(participant.id(), COUNTDOWN);
         for (int i = 0; i <= COUNTDOWN; i++) {
             int left = COUNTDOWN - i;
             Bukkit.getScheduler().runTaskLater(game.plugin(), () -> {
-                if (!player.isOnline() || game.phase() != this) {
+                if (!player.isOnline() || game.phase() != this || !participant.alive() || participant.deaths() != life) {
                     return;
                 }
                 if (left > 0) {

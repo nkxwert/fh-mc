@@ -108,4 +108,37 @@ class ReconnectTest {
         game.eliminate(other, null, "test");
         verify(game).finish(WinResult.draw("처치 없음"));
     }
+
+    @Test void cancelledAdminTeleportKeepsRespawnAndInventory() throws Exception {
+        die();
+        var world = mock(org.bukkit.World.class);
+        var border = mock(org.bukkit.WorldBorder.class);
+        var worlds = mock(kr.fhmc.battleroyale.world.GameWorldManager.class);
+        var locator = mock(kr.fhmc.battleroyale.world.SpawnLocator.class);
+        inject("worlds", worlds);
+        inject("spawnLocator", locator);
+        var target = new org.bukkit.Location(world,.5,65,.5);
+        when(worlds.current()).thenReturn(world);
+        when(world.getWorldBorder()).thenReturn(border);
+        when(border.getSize()).thenReturn(24.0);
+        when(border.isInside(target)).thenReturn(true);
+        when(locator.find(world,1,24,0,40)).thenReturn(
+                java.util.concurrent.CompletableFuture.completedFuture(List.of(target)));
+        var spectator = mock(Player.class);
+        when(spectator.isOnline()).thenReturn(true);
+        when(spectator.teleport(target)).thenReturn(false);
+        var retention = new DeathRetention();
+        var death = mock(PlayerDeathEvent.class);
+        when(death.getPlayer()).thenReturn(player);
+        retention.onDeath(death,game.round().mode());
+        inject("retention",retention);
+        try (var bukkit = mockStatic(org.bukkit.Bukkit.class)) {
+            bukkit.when(() -> org.bukkit.Bukkit.getPlayer(part.id())).thenReturn(spectator);
+            game.revive(player,part.id());
+        }
+        verify(spectator).teleport(target);
+        assertFalse(part.alive());
+        assertTrue(queue.containsKey(part.id()));
+        assertTrue(retention.pending(part.id()));
+    }
 }
