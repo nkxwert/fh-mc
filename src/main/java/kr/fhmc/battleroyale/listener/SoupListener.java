@@ -4,6 +4,10 @@ import kr.fhmc.battleroyale.game.GameManager;
 import kr.fhmc.battleroyale.config.ModeRules.Flag;
 import org.bukkit.*;
 import org.bukkit.attribute.Attribute;
+import org.bukkit.block.Block;
+import org.bukkit.block.data.Bisected;
+import org.bukkit.block.data.Waterlogged;
+import org.bukkit.block.data.type.TrapDoor;
 import org.bukkit.entity.*;
 import org.bukkit.event.*;
 import org.bukkit.event.entity.FoodLevelChangeEvent;
@@ -14,7 +18,6 @@ import java.util.*;
 public final class SoupListener implements Listener {
     private final GameManager game;
     private final Map<UUID,Integer> used=new HashMap<>();
-    private final Map<UUID,Location> safe=new HashMap<>();
     public SoupListener(GameManager game) { this.game=game; }
     private boolean enabled(Player p,Flag flag) {
         return game.state().isRunning() && game.isAliveParticipant(p) && game.worlds().isGameWorld(p.getWorld())
@@ -40,18 +43,45 @@ public final class SoupListener implements Listener {
         if(e.getEntity() instanceof Player p && enabled(p,Flag.NO_HUNGER)) e.setCancelled(true);
     }
 
+    // 수영과 엎드리기는 같은 자세다. 물가에서는 자세가 늦게 바뀌어도 이동을 허용한다.
+    private static boolean wet(Block block) {
+        return block.isLiquid() || block.getType() == Material.BUBBLE_COLUMN
+                || (block.getBlockData() instanceof Waterlogged data && data.isWaterlogged());
+    }
+
+    private static boolean lowCeiling(Location loc) {
+        Block head = loc.getWorld().getBlockAt(loc.getBlockX(), Location.locToBlock(loc.getY() + 1.49), loc.getBlockZ());
+        Material type = head.getType();
+        if (type.isAir() || Tag.LEAVES.isTagged(type) || Tag.LOGS.isTagged(type)) return false;
+        return !head.isPassable() && !wet(head);
+    }
+
     @EventHandler(ignoreCancelled=true) public void move(PlayerMoveEvent e) {
-        Player p=e.getPlayer();
-        if(!enabled(p,Flag.NO_CRAWL)) return;
-        if(p.getPose()==Pose.SWIMMING && !p.isInWater()) {
-            Location back=safe.get(p.getUniqueId());
-            if(back!=null && back.getWorld()==p.getWorld() && back.distanceSquared(e.getFrom())<16
-                    && back.getBlock().isPassable() && back.clone().add(0,1,0).getBlock().isPassable()) e.setTo(back);
-            else e.setCancelled(true);
-        } else if(e.hasChangedBlock() && p.getPose()==Pose.STANDING) safe.put(p.getUniqueId(),e.getFrom());
+        Player p = e.getPlayer();
+        if (p.getPose() != Pose.SWIMMING || p.isSwimming() || p.isInWater() || e instanceof PlayerTeleportEvent) return;
+        Location from = e.getFrom(), to = e.getTo();
+        if (from.getBlockX() == to.getBlockX() && from.getBlockZ() == to.getBlockZ()) return;
+        if (!enabled(p, Flag.NO_CRAWL) || wet(from.getBlock()) || wet(to.getBlock())) return;
+        // 이미 끼인 경우에는 어느 쪽으로든 빠져나갈 수 있어야 한다.
+        if (lowCeiling(to) && !lowCeiling(from)) e.setCancelled(true);
+    }
+
+    // 자신의 머리 위에 다락문을 닫아서 엎드리는 동작은 블록 조작 단계에서 막는다.
+    @EventHandler(ignoreCancelled=true) public void closeTrapdoor(PlayerInteractEvent e) {
+        Block block = e.getClickedBlock();
+        if (e.getAction() != org.bukkit.event.block.Action.RIGHT_CLICK_BLOCK || block == null
+                || !Tag.TRAPDOORS.isTagged(block.getType())) return;
+        Player p = e.getPlayer();
+        if (p.isSwimming() || p.isInWater() || !enabled(p, Flag.NO_CRAWL)) return;
+        if (!(block.getBlockData() instanceof TrapDoor door) || !door.isOpen()
+                || door.isWaterlogged() || door.getHalf() != Bisected.Half.BOTTOM) return;
+        Location feet = p.getLocation();
+        if (block.getX() == feet.getBlockX() && block.getZ() == feet.getBlockZ()
+                && block.getY() == feet.getBlockY() + 1 && !wet(feet.getBlock()))
+            e.setUseInteractedBlock(Event.Result.DENY);
     }
 
     @EventHandler public void changed(PlayerChangedWorldEvent e) { clear(e.getPlayer()); }
     @EventHandler public void quit(PlayerQuitEvent e) { clear(e.getPlayer()); }
-    private void clear(Player p) { safe.remove(p.getUniqueId()); used.remove(p.getUniqueId()); }
+    private void clear(Player p) { used.remove(p.getUniqueId()); }
 }

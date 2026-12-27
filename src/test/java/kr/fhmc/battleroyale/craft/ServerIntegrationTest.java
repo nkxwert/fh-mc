@@ -582,4 +582,78 @@ public class ServerIntegrationTest {
         assertEquals(6, player.getHealth());
         assertEquals(Material.MUSHROOM_STEW, player.getInventory().getItemInMainHand().getType());
     }
+
+    private org.bukkit.event.player.PlayerMoveEvent crawl(Material fromHead, Material toHead,
+                                                          Material feet, boolean swimming) {
+        soup();
+        var p = mock(Player.class);
+        var world = mock(World.class);
+        when(p.getWorld()).thenReturn(world);
+        when(p.getPose()).thenReturn(org.bukkit.entity.Pose.SWIMMING);
+        when(p.isSwimming()).thenReturn(swimming);
+        Location from = new Location(world, 0.95, 65, .5);
+        Location to = new Location(world, 1.05, 65, .5);
+        // MockBukkit은 Block.isPassable을 구현하지 않아 천장의 충돌 여부만 직접 지정한다.
+        for (int x = 0; x <= 1; x++) {
+            var head = mock(org.bukkit.block.Block.class);
+            var type = x == 0 ? fromHead : toHead;
+            when(head.getType()).thenReturn(type);
+            when(head.isPassable()).thenReturn(type.isAir());
+            when(world.getBlockAt(x,66,0)).thenReturn(head);
+            var foot = player.getWorld().getBlockAt(x,65,0);
+            foot.setType(x == 0 ? Material.AIR : feet);
+            when(world.getBlockAt(x,65,0)).thenReturn(foot);
+            when(world.getBlockAt(x == 0 ? from : to)).thenReturn(foot);
+        }
+        var e = new org.bukkit.event.player.PlayerMoveEvent(p, from, to);
+        new kr.fhmc.battleroyale.listener.SoupListener(plugin.match).move(e);
+        assertEquals(to, e.getTo());
+        return e;
+    }
+
+    @Test void crawlSwimmingAtSurface() {
+        assertFalse(crawl(Material.AIR, Material.STONE, Material.AIR, true).isCancelled());
+    }
+    @Test void crawlEnteringWater() {
+        assertFalse(crawl(Material.AIR, Material.STONE, Material.WATER, false).isCancelled());
+    }
+    @Test void crawlTreeOverlap() {
+        for (var type : java.util.List.of(Material.OAK_LEAVES, Material.SPRUCE_LOG, Material.AIR))
+            assertFalse(crawl(Material.AIR, type, Material.AIR, false).isCancelled());
+    }
+    @Test void crawlCanEscape() {
+        assertFalse(crawl(Material.STONE, Material.AIR, Material.AIR, false).isCancelled());
+        assertFalse(crawl(Material.STONE, Material.STONE, Material.AIR, false).isCancelled());
+    }
+    @Test void crawlDryTunnelEntry() {
+        assertTrue(crawl(Material.AIR, Material.STONE, Material.AIR, false).isCancelled());
+        plugin.getConfig().set("rules.soup.no_crawl", false);
+        assertFalse(crawl(Material.AIR, Material.STONE, Material.AIR, false).isCancelled());
+    }
+
+    @Test void crawlTrapdoorOnlyAboveOwnHead() {
+        soup();
+        var listener = new kr.fhmc.battleroyale.listener.SoupListener(plugin.match);
+        var p = mock(Player.class);
+        var world = player.getWorld();
+        when(p.getWorld()).thenReturn(world);
+        when(p.getLocation()).thenReturn(new Location(world, 0.5, 65, 0.5));
+        var door = mock(org.bukkit.block.data.type.TrapDoor.class);
+        when(door.isOpen()).thenReturn(true);
+        when(door.getHalf()).thenReturn(org.bukkit.block.data.Bisected.Half.BOTTOM);
+        var block = mock(org.bukkit.block.Block.class);
+        when(block.getType()).thenReturn(Material.OAK_TRAPDOOR);
+        when(block.getBlockData()).thenReturn(door);
+        when(block.getY()).thenReturn(66);
+        var event = mock(PlayerInteractEvent.class);
+        when(event.getAction()).thenReturn(Action.RIGHT_CLICK_BLOCK);
+        when(event.getClickedBlock()).thenReturn(block);
+        when(event.getPlayer()).thenReturn(p);
+        when(block.getX()).thenReturn(1);
+        listener.closeTrapdoor(event);
+        verify(event, never()).setUseInteractedBlock(any());
+        when(block.getX()).thenReturn(0);
+        listener.closeTrapdoor(event);
+        verify(event).setUseInteractedBlock(org.bukkit.event.Event.Result.DENY);
+    }
 }
