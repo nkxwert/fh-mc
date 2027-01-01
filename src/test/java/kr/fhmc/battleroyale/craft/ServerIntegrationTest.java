@@ -640,8 +640,8 @@ public class ServerIntegrationTest {
         assertFalse(crawl(Material.STONE, Material.AIR, Material.AIR, false).isCancelled());
         assertFalse(crawl(Material.STONE, Material.STONE, Material.AIR, false).isCancelled());
     }
-    @Test void crawlDryTunnelEntry() {
-        assertTrue(crawl(Material.AIR, Material.STONE, Material.AIR, false).isCancelled());
+    @Test void crawlTransitionNeverCancelsMovement() {
+        assertFalse(crawl(Material.AIR, Material.STONE, Material.AIR, false).isCancelled());
         plugin.getConfig().set("rules.soup.no_crawl", false);
         assertFalse(crawl(Material.AIR, Material.STONE, Material.AIR, false).isCancelled());
     }
@@ -969,6 +969,10 @@ public class ServerIntegrationTest {
     }
 
     private Player poseChange(Material ceiling, boolean swimming) {
+        return poseChange(ceiling, swimming, false);
+    }
+
+    private Player poseChange(Material ceiling, boolean swimming, boolean water) {
         soup();
         var actor = mock(Player.class);
         var world = mock(World.class);
@@ -979,11 +983,14 @@ public class ServerIntegrationTest {
         when(actor.isOnline()).thenReturn(true);
         when(actor.getPose()).thenReturn(org.bukkit.entity.Pose.SWIMMING);
         when(actor.isSwimming()).thenReturn(swimming);
+        when(actor.isInWater()).thenReturn(water);
         when(actor.getLocation()).thenReturn(loc);
         when(world.getBlockAt(loc)).thenReturn(feet);
         when(feet.getRelative(org.bukkit.block.BlockFace.UP)).thenReturn(head);
         when(feet.getType()).thenReturn(Material.AIR);
         when(feet.isPassable()).thenReturn(true);
+        when(head.getWorld()).thenReturn(world);
+        when(head.getY()).thenReturn(66);
         when(head.getType()).thenReturn(ceiling);
         when(head.isPassable()).thenReturn(ceiling.isAir());
         when(world.isChunkLoaded(0,0)).thenReturn(true);
@@ -1029,5 +1036,83 @@ public class ServerIntegrationTest {
         plugin.getConfig().set("rules.soup.no_crawl",false);
         var p = poseChange(Material.STONE,false);
         verify(p,never()).teleport(any(Location.class));
+    }
+
+    @Test void obsidianDoesNotTeleportOutOfTrap() {
+        var p = poseChange(Material.OBSIDIAN,false);
+        verify(p,never()).teleport(any(Location.class));
+        verify(p).setPose(org.bukkit.entity.Pose.STANDING,true);
+    }
+
+    private Player formObsidian(double x) {
+        soup();
+        var world = mock(World.class);
+        var actor = mock(Player.class);
+        var rock = mock(org.bukkit.block.Block.class);
+        var state = mock(org.bukkit.block.BlockState.class);
+        when(actor.getWorld()).thenReturn(world);
+        when(actor.getUniqueId()).thenReturn(java.util.UUID.randomUUID());
+        when(actor.isOnline()).thenReturn(true);
+        when(actor.isInWater()).thenReturn(true);
+        when(actor.getPose()).thenReturn(org.bukkit.entity.Pose.SWIMMING);
+        when(actor.getLocation()).thenReturn(new Location(world,x,65,.5));
+        when(rock.getWorld()).thenReturn(world);
+        when(rock.getType()).thenReturn(Material.OBSIDIAN);
+        when(rock.getY()).thenReturn(66);
+        when(rock.getLocation()).thenReturn(new Location(world,0,66,0));
+        when(world.isChunkLoaded(0,0)).thenReturn(true);
+        when(world.getBlockAt(0,66,0)).thenReturn(rock);
+        when(world.getNearbyPlayers(any(Location.class),anyDouble())).thenReturn(java.util.List.of(actor));
+        when(state.getType()).thenReturn(Material.OBSIDIAN);
+        server.getPluginManager().registerEvents(new kr.fhmc.battleroyale.listener.SoupListener(plugin.match),plugin);
+        server.getPluginManager().callEvent(new org.bukkit.event.block.BlockFormEvent(rock,state));
+        server.getScheduler().performTicks(2);
+        return actor;
+    }
+
+    @Test void obsidianFormsWithWaterAtFeetAndReleasesOnBreak() {
+        var p = formObsidian(.5);
+        verify(p).setPose(org.bukkit.entity.Pose.STANDING,true);
+        verify(p,never()).teleport(any(Location.class));
+        verify(p,never()).unsetFixedPose();
+        var rock = p.getWorld().getBlockAt(0,66,0);
+        when(rock.getType()).thenReturn(Material.AIR);
+        server.getScheduler().performTicks(2);
+        verify(p).unsetFixedPose();
+    }
+
+    @Test void obsidianLeavesNearbySwimmerAlone() {
+        var p = formObsidian(1.4);
+        verify(p,never()).setPose(any(),anyBoolean());
+        verify(p,never()).teleport(any(Location.class));
+    }
+
+    @Test void obsidianReleasesWhenMovingIntoWater() {
+        var p = formObsidian(1.1);
+        verify(p).setPose(org.bukkit.entity.Pose.STANDING,true);
+        var outside = new Location(p.getWorld(),1.6,65,.5);
+        when(p.getLocation()).thenReturn(outside);
+        when(p.isSwimming()).thenReturn(true);
+        server.getScheduler().performTicks(2);
+        verify(p).unsetFixedPose();
+        verify(p,never()).teleport(any(Location.class));
+    }
+    @Test void existingObsidianAboveWaterDoesNotLockPose() {
+        var p = poseChange(Material.OBSIDIAN,false,true);
+        verify(p,never()).setPose(any(),anyBoolean());
+        verify(p,never()).teleport(any(Location.class));
+    }
+
+    @Test void obsidianRuleDisabled() {
+        plugin.getConfig().set("rules.soup.no_crawl",false);
+        var p = formObsidian(.5);
+        verify(p,never()).setPose(any(),anyBoolean());
+    }
+
+    @Test void obsidianDoesNotCarryOverToNextRound() {
+        var p = formObsidian(.5);
+        when(plugin.match.state()).thenReturn(GameState.END);
+        server.getScheduler().performTicks(2);
+        verify(p).unsetFixedPose();
     }
 }

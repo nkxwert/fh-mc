@@ -24,7 +24,7 @@ final class FeatureMenu extends Menu {
                 case POOL -> List.of("실시간 개입의 보급 후보와 추첨 수를 사용합니다.","같은 아이템을 여러 칸에 넣으면 확률이 올라갑니다.");
                 case CACTUS,COCOA,POPPY,DANDELION,BOTH -> List.of("수프 추가 조합법이 켜져 있을 때 그릇과 조합");
                 case NO_REGEN -> List.of("특수 규칙의 자연 회복 없음도 확인하세요.");
-                case NO_CRAWL -> List.of("지상에서 눌리면 옆의 빈칸으로 이동합니다.", "수영과 나무 아래 이동은 허용합니다.");
+                case NO_CRAWL -> List.of("머리에 흑요석이 생기면 제자리에서 서 있는 자세를 유지합니다.", "수영과 나무 아래 이동은 허용합니다.");
                 case RAPID -> List.of("켰을 때 공격 속도 1024 · 무기 스왑 허용");
                 default -> List.of();
             };
