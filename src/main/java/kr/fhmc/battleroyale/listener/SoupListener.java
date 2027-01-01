@@ -11,6 +11,8 @@ import org.bukkit.block.data.type.TrapDoor;
 import org.bukkit.entity.*;
 import org.bukkit.event.*;
 import org.bukkit.event.entity.FoodLevelChangeEvent;
+import org.bukkit.event.entity.EntityPoseChangeEvent;
+import org.bukkit.block.BlockFace;
 import org.bukkit.event.player.*;
 import org.bukkit.inventory.ItemStack;
 import java.util.*;
@@ -60,6 +62,44 @@ public final class SoupListener implements Listener {
         return !head.isPassable() && !wet(head);
     }
 
+    private static final List<BlockFace> SIDES = List.of(BlockFace.NORTH, BlockFace.SOUTH, BlockFace.WEST, BlockFace.EAST);
+
+    // 자세 변경 이벤트는 취소할 수 없다. 다음 틱의 실제 자세와 수영 상태를 확인한다.
+    @EventHandler public void pose(EntityPoseChangeEvent e) {
+        if (e.getPose() != Pose.SWIMMING || !(e.getEntity() instanceof Player p)
+                || !enabled(p, Flag.NO_CRAWL)) return;
+        Bukkit.getScheduler().runTask(game.plugin(), () -> correctCrawl(p));
+    }
+
+    private void correctCrawl(Player p) {
+        if (!p.isOnline() || p.isDead() || p.isSwimming() || p.isInWater()
+                || p.getPose() != Pose.SWIMMING || !enabled(p, Flag.NO_CRAWL)) return;
+        Location at = p.getLocation();
+        Block feet = at.getBlock();
+        Block head = feet.getRelative(BlockFace.UP);
+        if (wet(feet) || wet(head) || Tag.LEAVES.isTagged(head.getType()) || Tag.LOGS.isTagged(head.getType())) return;
+        if (feet.isPassable() && head.isPassable()) {
+            p.setPose(Pose.STANDING, false);
+            return;
+        }
+        // 다락문, 피스톤 등에 눌리면 벽을 통과하지 않고 바로 인접한 안전한 칸으로만 빠진다.
+        Location escape = null;
+        for (BlockFace side : SIDES) {
+            int x = feet.getX() + side.getModX(), z = feet.getZ() + side.getModZ();
+            if (!at.getWorld().isChunkLoaded(x >> 4, z >> 4)) continue;
+            Block next = feet.getRelative(side);
+            Block above = next.getRelative(BlockFace.UP);
+            Material floor = next.getRelative(BlockFace.DOWN).getType();
+            if (!floor.isSolid() || floor == Material.MAGMA_BLOCK || floor == Material.CACTUS
+                    || floor == Material.CAMPFIRE || floor == Material.SOUL_CAMPFIRE
+                    || !next.getType().isAir() || !above.getType().isAir()) continue;
+            Location target = new Location(at.getWorld(), x+.5, feet.getY(), z+.5, at.getYaw(), at.getPitch());
+            if (at.getWorld().getWorldBorder().isInside(target)
+                    && (escape == null || target.distanceSquared(at) < escape.distanceSquared(at))) escape = target;
+        }
+        if (escape != null && p.teleport(escape)) p.setPose(Pose.STANDING, false);
+    }
+
     @EventHandler(ignoreCancelled=true) public void move(PlayerMoveEvent e) {
         Player p = e.getPlayer();
         if (p.getPose() != Pose.SWIMMING || p.isSwimming() || p.isInWater() || e instanceof PlayerTeleportEvent) return;
@@ -67,7 +107,9 @@ public final class SoupListener implements Listener {
         if (from.getBlockX() == to.getBlockX() && from.getBlockZ() == to.getBlockZ()) return;
         if (!enabled(p, Flag.NO_CRAWL) || wet(from.getBlock()) || wet(to.getBlock())) return;
         // 이미 끼인 경우에는 어느 쪽으로든 빠져나갈 수 있어야 한다.
-        if (lowCeiling(to) && !lowCeiling(from)) e.setCancelled(true);
+        if (!lowCeiling(to)) return;
+        if (!lowCeiling(from)) e.setCancelled(true);
+        else Bukkit.getScheduler().runTask(game.plugin(), () -> correctCrawl(p));
     }
 
     // 자신의 머리 위에 다락문을 닫아서 엎드리는 동작은 블록 조작 단계에서 막는다.
@@ -80,7 +122,7 @@ public final class SoupListener implements Listener {
         if (!(block.getBlockData() instanceof TrapDoor door) || !door.isOpen()
                 || door.isWaterlogged() || door.getHalf() != Bisected.Half.BOTTOM) return;
         Location feet = p.getLocation();
-        if (block.getX() == feet.getBlockX() && block.getZ() == feet.getBlockZ()
+        if (Math.abs(block.getX() + .5 - feet.getX()) < .8 && Math.abs(block.getZ() + .5 - feet.getZ()) < .8
                 && block.getY() == feet.getBlockY() + 1 && !wet(feet.getBlock()))
             e.setUseInteractedBlock(Event.Result.DENY);
     }

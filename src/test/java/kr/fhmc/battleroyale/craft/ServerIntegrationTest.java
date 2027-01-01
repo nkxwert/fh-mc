@@ -937,4 +937,97 @@ public class ServerIntegrationTest {
         assertNull(map[48][48][3]);
         assertNull(map[48][48][4]);
     }
+    @Test void blockMotionIsTemporary() { checkMotion(false); }
+    @Test void blockMotionEndsWhenChangingSlot() { checkMotion(true); }
+
+    private void checkMotion(boolean changeSlot) {
+        soup();
+        var rules = new EquipmentRules(plugin.match);
+        var component = io.papermc.paper.datacomponent.DataComponentTypes.BLOCKS_ATTACKS;
+        var sword = spy(ItemStack.of(Material.DIAMOND_SWORD));
+        // MockBukkit의 인벤토리 복사는 데이터 구성 요소를 버리고 resetData는 미구현이다.
+        doNothing().when(sword).resetData(component);
+        var actor = mock(Player.class);
+        var inv = mock(PlayerInventory.class);
+        when(actor.getInventory()).thenReturn(inv);
+        when(actor.getWorld()).thenReturn(player.getWorld());
+        when(actor.getUniqueId()).thenReturn(player.getUniqueId());
+        when(inv.getItemInMainHand()).thenReturn(sword);
+        when(inv.getItem(0)).thenReturn(sword);
+        rules.guard(new PlayerInteractEvent(actor,Action.RIGHT_CLICK_AIR,sword,null,org.bukkit.block.BlockFace.SELF,EquipmentSlot.HAND));
+        verify(actor).startUsingItem(EquipmentSlot.HAND);
+        when(actor.hasActiveItem()).thenReturn(true);
+        when(actor.getActiveItemHand()).thenReturn(EquipmentSlot.HAND);
+        assertTrue(sword.getData(component).damageReductions().isEmpty());
+        if (changeSlot) {
+            rules.changeSlot(new org.bukkit.event.player.PlayerItemHeldEvent(actor,0,1));
+            verify(sword).resetData(component);
+        }
+        server.getScheduler().performTicks(5);
+        verify(actor).clearActiveItem();
+        verify(sword).resetData(component);
+    }
+
+    private Player poseChange(Material ceiling, boolean swimming) {
+        soup();
+        var actor = mock(Player.class);
+        var world = mock(World.class);
+        var feet = mock(org.bukkit.block.Block.class);
+        var head = mock(org.bukkit.block.Block.class);
+        var loc = new Location(world,0.5,65,0.5);
+        when(actor.getWorld()).thenReturn(world);
+        when(actor.isOnline()).thenReturn(true);
+        when(actor.getPose()).thenReturn(org.bukkit.entity.Pose.SWIMMING);
+        when(actor.isSwimming()).thenReturn(swimming);
+        when(actor.getLocation()).thenReturn(loc);
+        when(world.getBlockAt(loc)).thenReturn(feet);
+        when(feet.getRelative(org.bukkit.block.BlockFace.UP)).thenReturn(head);
+        when(feet.getType()).thenReturn(Material.AIR);
+        when(feet.isPassable()).thenReturn(true);
+        when(head.getType()).thenReturn(ceiling);
+        when(head.isPassable()).thenReturn(ceiling.isAir());
+        when(world.isChunkLoaded(0,0)).thenReturn(true);
+        var border = mock(WorldBorder.class);
+        when(world.getWorldBorder()).thenReturn(border);
+        when(border.isInside(any(Location.class))).thenReturn(true);
+        var next = mock(org.bukkit.block.Block.class);
+        var stone = mock(org.bukkit.block.Block.class);
+        when(stone.getType()).thenReturn(Material.STONE);
+        when(next.getType()).thenReturn(Material.AIR);
+        when(next.getRelative(org.bukkit.block.BlockFace.DOWN)).thenReturn(stone);
+        when(next.getRelative(org.bukkit.block.BlockFace.UP)).thenReturn(next);
+        when(feet.getRelative(org.bukkit.block.BlockFace.EAST)).thenReturn(next);
+        when(feet.getRelative(org.bukkit.block.BlockFace.SOUTH)).thenReturn(next);
+        when(actor.teleport(any(Location.class))).thenReturn(true);
+        server.getPluginManager().registerEvents(new kr.fhmc.battleroyale.listener.SoupListener(plugin.match),plugin);
+        server.getPluginManager().callEvent(new org.bukkit.event.entity.EntityPoseChangeEvent(actor,org.bukkit.entity.Pose.SWIMMING));
+        server.getScheduler().performTicks(1);
+        return actor;
+    }
+
+    @Test void crawlInPlaceStopsWithoutMovement() {
+        var p = poseChange(Material.AIR,false);
+        verify(p).setPose(org.bukkit.entity.Pose.STANDING,false);
+        verify(p,never()).teleport(any(Location.class));
+    }
+    @Test void crawlForcedByPistonFindsAdjacentExit() {
+        var p = poseChange(Material.STONE,false);
+        verify(p).teleport(any(Location.class));
+        verify(p).setPose(org.bukkit.entity.Pose.STANDING,false);
+    }
+    @Test void crawlPoseLeavesSwimmersAlone() {
+        var p = poseChange(Material.STONE,true);
+        verify(p,never()).teleport(any(Location.class));
+        verify(p,never()).setPose(any(),anyBoolean());
+    }
+    @Test void crawlPoseTreeOverlapIsAllowed() {
+        var p = poseChange(Material.OAK_LEAVES,false);
+        verify(p,never()).teleport(any(Location.class));
+        verify(p,never()).setPose(any(),anyBoolean());
+    }
+    @Test void crawlPoseDisabledDoesNotInterfere() {
+        plugin.getConfig().set("rules.soup.no_crawl",false);
+        var p = poseChange(Material.STONE,false);
+        verify(p,never()).teleport(any(Location.class));
+    }
 }

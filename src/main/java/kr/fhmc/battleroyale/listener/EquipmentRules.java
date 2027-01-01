@@ -22,7 +22,15 @@ public final class EquipmentRules implements Listener {
     private final GameManager game;
     private record Guard(int tick, int slot, boolean spent) {}
     private final Map<UUID, Guard> guards = new HashMap<>();
-    public EquipmentRules(GameManager game) { this.game = game; }
+    private final SwordMotion motion;
+    public EquipmentRules(GameManager game) {
+        this.game = game;
+        this.motion = new SwordMotion(game);
+    }
+
+    @EventHandler public void disable(org.bukkit.event.server.PluginDisableEvent e) {
+        if (e.getPlugin() == game.plugin()) Bukkit.getOnlinePlayers().forEach(motion::stop);
+    }
 
     private boolean enabled(Player p, Flag flag) {
         return game.state().isRunning() && game.round().mode().on(flag)
@@ -80,11 +88,13 @@ public final class EquipmentRules implements Listener {
         Guard old = guards.get(p.getUniqueId());
         if (old != null && now - old.tick() < 10) return;
         guards.put(p.getUniqueId(), new Guard(now, p.getInventory().getHeldItemSlot(), false));
+        motion.start(p);
     }
 
     @EventHandler(priority=EventPriority.MONITOR, ignoreCancelled=true)
     public void changeSlot(PlayerItemHeldEvent e) {
         if (e.getPreviousSlot() == e.getNewSlot()) return;
+        motion.stop(e.getPlayer());
         // 재사용 대기 시간은 유지하고 남은 방어만 해제한다.
         guards.computeIfPresent(e.getPlayer().getUniqueId(),
                 (id, g) -> g.spent() ? g : new Guard(g.tick(), g.slot(), true));
@@ -106,9 +116,36 @@ public final class EquipmentRules implements Listener {
         p.playSound(here, Sound.ITEM_SHIELD_BLOCK, .7f, 1.35f);
     }
 
-    @EventHandler public void quit(PlayerQuitEvent e) { guards.remove(e.getPlayer().getUniqueId()); }
-    @EventHandler public void death(PlayerDeathEvent e) { guards.remove(e.getPlayer().getUniqueId()); }
-    @EventHandler public void changed(PlayerChangedWorldEvent e) { guards.remove(e.getPlayer().getUniqueId()); }
+    @EventHandler(priority=EventPriority.LOWEST)
+    public void inventory(InventoryClickEvent e) {
+        if (e.getWhoClicked() instanceof Player p) motion.stop(p);
+    }
+
+    @EventHandler(priority=EventPriority.LOWEST)
+    public void handSwap(PlayerSwapHandItemsEvent e) {
+        if (!motion.running(e.getPlayer()) || enabled(e.getPlayer(), Flag.NO_OFFHAND)) return;
+        if (e.getOffHandItem() != null) {
+            var item = e.getOffHandItem();
+            motion.dropped(e.getPlayer(),item);
+            e.setOffHandItem(item);
+        }
+    }
+
+    @EventHandler(priority=EventPriority.LOWEST)
+    public void drop(PlayerDropItemEvent e) {
+        if (!motion.running(e.getPlayer())) return;
+        var item = e.getItemDrop().getItemStack();
+        motion.dropped(e.getPlayer(), item);
+        e.getItemDrop().setItemStack(item);
+    }
+
+    @EventHandler public void quit(PlayerQuitEvent e) { motion.stop(e.getPlayer()); guards.remove(e.getPlayer().getUniqueId()); }
+    @EventHandler(priority=EventPriority.LOWEST) public void death(PlayerDeathEvent e) {
+        if (motion.running(e.getPlayer())) for (var item : e.getDrops()) motion.dropped(e.getPlayer(), item);
+        motion.stop(e.getPlayer());
+        guards.remove(e.getPlayer().getUniqueId());
+    }
+    @EventHandler public void changed(PlayerChangedWorldEvent e) { motion.stop(e.getPlayer()); guards.remove(e.getPlayer().getUniqueId()); }
 
     @EventHandler(ignoreCancelled=true)
     public void wear(PlayerItemDamageEvent e) {

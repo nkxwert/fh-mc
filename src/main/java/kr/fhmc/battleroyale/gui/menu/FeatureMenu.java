@@ -24,6 +24,7 @@ final class FeatureMenu extends Menu {
                 case POOL -> List.of("실시간 개입의 보급 후보와 추첨 수를 사용합니다.","같은 아이템을 여러 칸에 넣으면 확률이 올라갑니다.");
                 case CACTUS,COCOA,POPPY,DANDELION,BOTH -> List.of("수프 추가 조합법이 켜져 있을 때 그릇과 조합");
                 case NO_REGEN -> List.of("특수 규칙의 자연 회복 없음도 확인하세요.");
+                case NO_CRAWL -> List.of("지상에서 눌리면 옆의 빈칸으로 이동합니다.", "수영과 나무 아래 이동은 허용합니다.");
                 case RAPID -> List.of("켰을 때 공격 속도 1024 · 무기 스왑 허용");
                 default -> List.of();
             };
@@ -53,7 +54,7 @@ final class FeatureMenu extends Menu {
         display(37, Material.PAPER, RECIPE_CHAT, "재료를 주웠을 때 채팅에 제작 추천을 표시합니다.");
         display(38, Material.KNOWLEDGE_BOOK, RECIPE_TOAST, "새 조합법을 발견하면 화면에 알림을 띄웁니다.");
         display(39, Material.BOOK, RECIPE_BOOK, "경기 지급품에 조합법 도감을 넣습니다.");
-        rule(40, Material.DIAMOND_SWORD, BLOCK_HIT, "검 우클릭 후 0.25초 동안 정면 근접 공격 1회 피해 절반 · 재사용 0.5초");
+        rule(40, Material.DIAMOND_SWORD, BLOCK_HIT, "검 우클릭 방어 모션 · 0.25초 동안 정면 근접 공격 1회 피해 절반 · 재사용 0.5초");
         rule(41, Material.SHIELD, NO_OFFHAND, "F키와 보조 손 장착을 막고 왼손 지급품은 가방에 넣습니다.");
         rule(42, Material.IRON_AXE, WEAK_AXES, "일반 근접 공격 시 같은 재질의 검보다 기본 피해가 1 낮습니다.");
         rule(43, Material.ANVIL, UNLIMITED_DURABILITY, "무기, 도구, 갑옷의 사용 내구도가 줄지 않습니다.");
