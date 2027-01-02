@@ -57,6 +57,14 @@ public final class SupplySettings {
         saveAndNotify();
     }
 
+    void loadOrCopy(SupplySettings other) {
+        if (file.exists()) { load(); return; }
+        pool.clear();
+        pool.addAll(other.pool());
+        picks = other.picks();
+        save();
+    }
+
     void load() {
         pool.clear();
         if (!file.exists()) {

@@ -55,7 +55,7 @@ public final class RecipeMenu extends Menu {
 
     private boolean allowed() {
         return Permissions.canEditSettings(viewer) && game().state() == GameState.LOBBY
-                && !game().isLoading() && store != null;
+                && !game().isLoading() && store != null && store == crafting.store();
     }
 
     @Override public void handleClick(InventoryClickEvent event) {

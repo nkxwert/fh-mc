@@ -29,6 +29,8 @@ public final class TeamManager {
     private final Scoreboard scoreboard;
     /** 로비에서 관리자가 정해 둔 배정(플레이어 → 팀 번호) */
     private final Map<UUID, Integer> manual = new ConcurrentHashMap<>();
+    private final Map<UUID, Integer> soupManual = new ConcurrentHashMap<>();
+    private Map<UUID, Integer> assignments() { return settings.mode().soup() ? soupManual : manual; }
     /** 진행 중인 판의 배정 */
     private final Map<UUID, Integer> active = new ConcurrentHashMap<>();
     private volatile boolean teamGame;
@@ -45,27 +47,27 @@ public final class TeamManager {
 
     /** 수동 배정된 팀 번호(없으면 null) */
     public Integer manualTeam(UUID id) {
-        return manual.get(id);
+        return assignments().get(id);
     }
 
     /** 수동 배정. team이 null이면 배정 해제 */
     public void setManualTeam(UUID id, Integer team) {
         if (team == null) {
-            manual.remove(id);
+            assignments().remove(id);
         } else {
-            manual.put(id, team);
+            assignments().put(id, team);
         }
         applyScoreboard();
     }
 
     public void clearManual() {
-        manual.clear();
+        assignments().clear();
         applyScoreboard();
     }
 
     /** 팀 수가 줄어 범위를 벗어난 수동 배정을 지웁니다. */
     public void pruneManual() {
-        manual.values().removeIf(team -> team >= settings.teamCount());
+        assignments().values().removeIf(team -> team >= settings.teamCount());
     }
 
     // ───────────────────────── 판 진행 ─────────────────────────
@@ -77,7 +79,7 @@ public final class TeamManager {
      */
     public List<List<UUID>> plan(List<UUID> players) {
         Map<UUID, Integer> pre = settings.teamAssignment() == kr.fhmc.battleroyale.config.TeamAssignment.MANUAL
-                ? new HashMap<>(manual) : Map.of();
+                ? new HashMap<>(assignments()) : Map.of();
         return TeamAssigner.assign(players, pre, settings.teamCount(), settings.teamSize(), new Random());
     }
 
@@ -152,7 +154,7 @@ public final class TeamManager {
         if (!teamGame && !lobbyPreview) {
             return;
         }
-        Map<UUID, Integer> source = teamGame ? active : manual;
+        Map<UUID, Integer> source = teamGame ? active : assignments();
         int teams = teamGame ? count : settings.teamCount();
         Team[] created = new Team[teams];
         for (int i = 0; i < teams; i++) {

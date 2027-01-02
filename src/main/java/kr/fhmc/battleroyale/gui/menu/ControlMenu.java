@@ -78,7 +78,7 @@ public final class ControlMenu extends Menu {
         // 다음 단계로
         String next = switch (state) {
             case PREP -> "광물 시간 → 킬타임";
-            case KILL -> game.round().mode().soup() ? "최다 킬 집계 후 종료" : "킬타임 → 종료(무승부)";
+            case KILL -> game.round().mode().survival() ? null : game.round().mode().soup() ? "최다 킬 집계 후 종료" : "킬타임 → 종료(무승부)";
             case END -> "종료 연출 → 로비";
             case LOBBY -> null;
         };
@@ -89,7 +89,7 @@ public final class ControlMenu extends Menu {
                 refreshSoon();
             });
         } else {
-            disabled(14, "다음 단계로", "진행 중인 게임이 없습니다.");
+            disabled(14, "다음 단계로", state == GameState.KILL ? "최후 생존전은 건너뛸 수 없습니다." : "진행 중인 게임이 없습니다.");
         }
 
         // 강제 종료
@@ -104,7 +104,7 @@ public final class ControlMenu extends Menu {
             disabled(16, "강제 종료", "진행 중인 게임이 없습니다.");
         }
 
-        if (state == GameState.KILL && game.round().mode().soup()) {
+        if (state == GameState.KILL && game.round().mode().killRace()) {
             var phase = game.phase();
             numberButton(22, Material.CLOCK, "현재 경기 남은 시간", java.util.List.of("즉시 적용 · 0초는 무제한"),
                     kr.fhmc.battleroyale.gui.NumberSpec.seconds(0,86400,60,300),phase::remaining,v->{

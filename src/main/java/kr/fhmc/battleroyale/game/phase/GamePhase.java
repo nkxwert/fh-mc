@@ -13,6 +13,7 @@ public abstract class GamePhase {
     private int totalSeconds;
 
     public final void setRemaining(int seconds) {
+        if (this instanceof KillPhase && game.round().mode().survival()) return;
         if (state() != GameState.KILL || seconds < 0 || seconds > 86400)
             throw new IllegalArgumentException("킬타임은 0~86400초로 설정하세요.");
         remaining = seconds;

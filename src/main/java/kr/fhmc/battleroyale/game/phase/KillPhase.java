@@ -57,7 +57,10 @@ public final class KillPhase extends GamePhase {
             Messages.title(p, "<red><bold>킬타임 시작!</bold>", "<gray>이제 PvP가 허용됩니다");
             p.playSound(p.getLocation(), Sound.ENTITY_ENDER_DRAGON_GROWL, 0.8f, 1f);
         });
-        if (game.round().mode().soup()) {
+        if (game.round().mode().survival()) {
+            Messages.broadcast("<gold>최후 생존전 · 시간 무제한 · 최종 자기장 1×1 · "
+                    + (game.isTeamGame() ? "마지막 팀 승리" : "마지막 1인 승리"));
+        } else if (game.round().mode().soup()) {
             Messages.broadcast("<gold>Soup PvP 시작! 최다 킬 승리 · " +
                     (totalSeconds()==0 ? "무제한" : TimeFormat.korean(totalSeconds())));
         } else Messages.broadcast("<red><bold>킬타임 시작!</bold></red> 마지막 1인이 될 때까지 싸우세요. <dark_gray>(제한 시간 <time>)",
@@ -99,7 +102,9 @@ public final class KillPhase extends GamePhase {
                 player.sendActionBar(Messages.mm("<red><bold>⚠ 자기장 밖!</bold></red> <yellow>안쪽으로 이동하세요"));
                 player.playSound(player.getLocation(), Sound.BLOCK_NOTE_BLOCK_BASS, 0.7f, 0.5f);
             }
-            if (baseDamage > 0 && distanceOutside(worldBorder, player.getLocation()) > worldBorder.getDamageBuffer()) {
+            if (game.round().mode().survival() && world.getWorldBorder().getSize() <= 1.001) {
+                player.damage(Math.max(1, baseDamage), DamageSource.builder(DamageType.OUTSIDE_BORDER).build());
+            } else if (baseDamage > 0 && distanceOutside(worldBorder, player.getLocation()) > worldBorder.getDamageBuffer()) {
                 // 자기장 피해로 처리 → 사망 원인 "자기장"
                 player.damage(baseDamage, DamageSource.builder(DamageType.OUTSIDE_BORDER).build());
             }
@@ -116,6 +121,7 @@ public final class KillPhase extends GamePhase {
 
     @Override
     protected void onTimeUp() {
+        if (game.round().mode().survival()) return;
         game.finish(game.round().mode().soup() ? game.ranking().result() : WinResult.draw("킬타임이 끝났습니다"));
     }
 

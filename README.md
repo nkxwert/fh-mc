@@ -1,5 +1,7 @@
 # FHBattleRoyale
 
+**v0.9.0** — [일반과 Soup PvP 설정 분리, 최후 생존전, 흑요석 함정 충돌 판정](docs/SOUP.md)
+
 **v0.8.4** — [흑요석 함정과 수영 중 이동 끊김 수정](docs/SOUP.md)
 
 **v0.8.3** — [검 방어 모션과 제자리 엎드리기 방지](docs/SOUP.md)

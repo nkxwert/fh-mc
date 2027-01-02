@@ -32,7 +32,7 @@ import java.util.Optional;
 public final class PresetStore {
 
     /** 프리셋에 담는 config.yml 항목 */
-    public static final List<String> CONFIG_SECTIONS = List.of("game", "map", "spawn", "border", "teams", "rules");
+    public static final List<String> CONFIG_SECTIONS = List.of("game", "map", "spawn", "border", "teams", "rules", "soup-profile");
 
     private final File dir;
 
@@ -109,6 +109,8 @@ public final class PresetStore {
         }
         if (supplyFile != null && supplyFile.exists()) {
             copy(YamlConfiguration.loadConfiguration(supplyFile), out.createSection("supply"));
+            File soup = new File(supplyFile.getParentFile(), "supply-soup.yml");
+            if (soup.exists()) copy(YamlConfiguration.loadConfiguration(soup), out.createSection("soup-supply"));
         }
         dir.mkdirs();
         File target = find(name).orElse(file(name)); // 덮어쓸 때는 원래 파일에
@@ -132,6 +134,8 @@ public final class PresetStore {
         if (kitFile != null) writeSection(yaml.getConfigurationSection("soup-kit"),
                 new File(kitFile.getParentFile(), "kit-soup.yml"));
         writeSection(yaml.getConfigurationSection("supply"), supplyFile);
+        if (supplyFile != null) writeSection(yaml.getConfigurationSection("soup-supply"),
+                new File(supplyFile.getParentFile(), "supply-soup.yml"));
     }
 
     public boolean delete(String name) {

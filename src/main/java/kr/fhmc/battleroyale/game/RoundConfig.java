@@ -20,9 +20,16 @@ public record RoundConfig(int prepSeconds, int killSeconds, int endSeconds, int 
                           TeamMode teamMode, boolean teamChat, boolean friendlyFire,
                           Set<String> modifiers, double attackSpeed, double furnaceSpeed, int randomEventSeconds,
                           boolean topEnabled, boolean topInKill, int topCooldown, int topMaxUses,
-                          double oreDropMultiplier, SwapMode swapMode, ModeRules mode) {
+                          double oreDropMultiplier, SwapMode swapMode, ModeRules mode, boolean endFireworks) {
 
     public RoundConfig {
+        if (mode.survival()) {
+            killSeconds = 0;
+            var stages = new java.util.ArrayList<>(borderPhases);
+            if (stages.isEmpty() || stages.getLast().targetSize() > 1)
+                stages.add(new BorderPhase(0, 1, 30));
+            borderPhases = stages;
+        }
         borderPhases = List.copyOf(borderPhases);
         modifiers = Set.copyOf(modifiers);
     }
@@ -39,7 +46,7 @@ public record RoundConfig(int prepSeconds, int killSeconds, int endSeconds, int 
                 s.teamMode(), s.teamChat(), s.friendlyFire(),
                 mods, m.on(RAPID)?1024:s.attackSpeed(), s.furnaceSpeed(), s.randomEventSeconds(),
                 s.topEnabled(), s.topInKill(), s.topCooldown(), s.topMaxUses(),
-                s.oreDropMultiplier(), m.on(RAPID)?SwapMode.ALL:s.swapMode(),m);
+                s.oreDropMultiplier(), m.on(RAPID)?SwapMode.ALL:s.swapMode(),m,s.endFireworks());
     }
 
     public boolean isTeamGame() {

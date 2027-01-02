@@ -171,8 +171,19 @@ public final class SoupListener implements Listener {
 
     @EventHandler(ignoreCancelled=true) public void move(PlayerMoveEvent e) {
         Player p = e.getPlayer();
-        if (p.getPose() != Pose.SWIMMING || p.isSwimming() || p.isInWater() || e instanceof PlayerTeleportEvent) return;
+        if (e instanceof PlayerTeleportEvent) return;
         Location from = e.getFrom(), to = e.getTo();
+        Block rock = trapped.get(p);
+        if (rock != null && rock.getType() == Material.OBSIDIAN && enabled(p, Flag.NO_CRAWL)) {
+            if (TrapCollision.blocked(from,to,rock)) {
+                Location safe = from.clone();
+                safe.setYaw(to.getYaw());
+                safe.setPitch(to.getPitch());
+                e.setTo(safe);
+            }
+            return;
+        }
+        if (p.getPose() != Pose.SWIMMING || p.isSwimming() || p.isInWater()) return;
         if (from.getBlockX() == to.getBlockX() && from.getBlockZ() == to.getBlockZ()) return;
         if (!enabled(p, Flag.NO_CRAWL) || wet(from.getBlock()) || wet(to.getBlock())) return;
         // 수영이 끝난 직후에도 자세가 한동안 SWIMMING일 수 있어 이동 패킷은 취소하지 않는다.

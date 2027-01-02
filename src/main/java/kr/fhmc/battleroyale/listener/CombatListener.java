@@ -51,6 +51,19 @@ public final class CombatListener implements Listener {
         }
     }
 
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void trackDamage(EntityDamageByEntityEvent event) {
+        if (game.state() != GameState.KILL || game.isPaused() || !(event.getEntity() instanceof Player victim)
+                || !game.worlds().isGameWorld(victim.getWorld()) || !game.round().mode().survival()) return;
+        Player attacker = resolveAttacker(event.getDamager());
+        if (attacker == null || attacker.equals(victim)) return;
+        var source = game.participant(attacker.getUniqueId());
+        var target = game.participant(victim.getUniqueId());
+        if (source == null || target == null || !target.alive()
+                || (game.isTeamGame() && source.team() == target.team())) return;
+        source.recordDamage(Math.min(victim.getHealth(), event.getFinalDamage()));
+    }
+
     /** 종료 연출 중에는 모든 피해를 막습니다(폭죽 등). */
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
     public void onDamage(EntityDamageEvent event) {

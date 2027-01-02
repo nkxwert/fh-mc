@@ -54,6 +54,13 @@ public final class BossBarDisplay {
                 color = BossBar.Color.GREEN;
             }
             case KILL -> {
+                if (game.round().mode().survival()) {
+                    text = "<gold>최후 생존전 · 무제한 <gray>· 자기장 <white>"
+                            + (int)Math.ceil(((KillPhase) phase).border().size()) + " → 1×1";
+                    progress = 1;
+                    color = BossBar.Color.RED;
+                    break;
+                }
                 if(game.round().mode().soup()) {
                     text="<gold>Soup PvP <gray>· <white>"+(phase.totalSeconds()==0?"무제한":TimeFormat.clock(phase.remaining()));
                     progress=ratio(phase.remaining(),phase.totalSeconds());

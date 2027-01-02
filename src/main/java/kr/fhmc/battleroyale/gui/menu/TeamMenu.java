@@ -40,7 +40,7 @@ public final class TeamMenu extends Menu {
         set(4, ItemBuilder.of(Material.WHITE_BANNER).name("<gold>팀 설정")
                 .lore("현재: <white>" + s.teamMode().displayName()
                                 + (s.teamMode() == TeamMode.TEAM ? " · " + s.teamCount() + "팀 × " + s.teamSize() + "명" : ""),
-                        "", "<gray>팀원은 같은 위치에서 시작하고,", s.mode().soup() ? "<gray>팀 합산 킬로 순위를 정합니다." : "<gray>마지막까지 남은 팀이 승리합니다.").build());
+                        "", "<gray>팀원은 같은 위치에서 시작하고,", s.mode().killRace() ? "<gray>팀 합산 킬로 순위를 정합니다." : "<gray>마지막까지 남은 팀이 승리합니다.").build());
 
         cycleButton(10, Material.SHIELD, "게임 방식", List.of(), TeamMode.values(), s::teamMode, s::setTeamMode, TeamMode::displayName);
         numberButton(11, Material.WHITE_BANNER, "팀 수", List.of("팀전에서 만들 팀의 수"),

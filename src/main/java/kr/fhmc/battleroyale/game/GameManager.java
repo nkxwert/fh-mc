@@ -97,6 +97,7 @@ public final class GameManager {
     private int initialCount;
     /** 이번 판에 고정된 설정(게임 시작 시 복사) */
     private volatile RoundConfig round;
+    private RoundConfig pendingDecision;
     private kr.fhmc.battleroyale.config.KitSettings roundKit;
     private WinCondition winCondition = new SoloWinCondition();
 
@@ -287,6 +288,11 @@ public final class GameManager {
                 return;
             }
         }
+        if (config.mode().survival() && (layout == null ? players.size() : layout.stream().filter(t -> !t.isEmpty()).count()) < 2) {
+            Messages.send(by, "<red>최후 생존전에는 최소 두 명 또는 두 팀이 필요합니다.");
+            return;
+        }
+        crafting.selectRecipes(config.mode().soup());
         round = config;
         roundKit = settings.kit(config.mode().soup()).snapshot();
         loading = true;
@@ -416,14 +422,15 @@ public final class GameManager {
             initialCount = startedTeams.size();
             winCondition = new TeamWinCondition();
         }
-        if (participants.isEmpty()) {
-            Messages.broadcast("<red>참가자가 모두 나가서 게임을 취소했습니다.");
+        if (participants.isEmpty() || (round.mode().survival() && initialCount < 2)) {
+            participants.clear();
+            Messages.broadcast("<red>남은 인원 또는 팀이 부족해 게임을 취소했습니다.");
             round = null;
             worlds.deleteCurrent();
             return;
         }
         starts.putAll(spawnOf);
-        farms.start(world,round.mode(),settings.supply(),spawns);
+        farms.start(world,round.mode(),settings.supply(round.mode().soup()),spawns);
         teams.beginRound(layout, round.friendlyFire());
         modifiers.activate(round.modifiers(), world);
         transition(new PrepPhase(this, world, spawnOf));
@@ -465,7 +472,10 @@ public final class GameManager {
                 Messages.broadcast("<yellow>관리자가 광물 시간을 건너뛰었습니다.");
                 transition(new KillPhase(this, worlds.current()));
             }
-            case KILL -> finish(round.mode().soup() ? ranking().result() : WinResult.draw("관리자가 킬타임을 건너뛰었습니다"));
+            case KILL -> {
+                if (round.mode().survival()) Messages.send(by, "<red>최후 생존전은 건너뛸 수 없습니다. 취소하려면 강제 종료를 사용하세요.");
+                else finish(round.mode().killRace() ? ranking().result() : WinResult.draw("관리자가 킬타임을 건너뛰었습니다"));
+            }
             case END -> returnToLobby();
         }
     }
@@ -494,7 +504,7 @@ public final class GameManager {
             return;
         }
         paused=false;
-        if (round.mode().soup()) for (String line:ranking().top(10)) Messages.broadcast("<gold>"+line);
+        if (round.mode().killRace()) for (String line:ranking().top(10)) Messages.broadcast("<gold>"+line);
         farms.clear();
         GameRecord record = buildRecord(result);
         transition(new EndPhase(this, worlds.current(), result));
@@ -511,7 +521,7 @@ public final class GameManager {
     private GameRecord buildRecord(WinResult result) {
         long now = System.currentTimeMillis();
         boolean teamGame = round().isTeamGame();
-        KillRanking kills=round.mode().soup()?ranking():null;
+        KillRanking kills=round.mode().killRace()?ranking():null;
         List<GamePlayerRecord> list = new ArrayList<>();
         for (Participant p : participants.values()) {
             boolean won = result.winners().contains(p.id());
@@ -525,6 +535,7 @@ public final class GameManager {
             } else {
                 placement = p.alive() ? 1 : p.placement();
             }
+            if (round.mode().survival() && !won) placement = Math.max(2, placement);
             long end = p.alive() ? now : p.eliminatedAt();
             int survived = (int) Math.max(0, (end - roundStartedAt) / 1000);
             list.add(new GamePlayerRecord(p.id(), p.name(), p.team(), p.kills(), p.deaths(), placement, survived, won, false));
@@ -540,7 +551,7 @@ public final class GameManager {
             text = (winner != null ? winner.name() : "?") + " 승리";
         }
         int duration = (int) Math.max(0, (now - roundStartedAt) / 1000);
-        return new GameRecord(0, now, teamGame ? initialCount : 0, duration, kills==null?text:"Soup PvP · "+text, result.isDraw(), list);
+        return new GameRecord(0, now, teamGame ? initialCount : 0, duration, round.mode().soup()?"Soup PvP · "+text:text, result.isDraw(), list);
     }
 
     /** 판 종료 요약: MVP, 처치 순위, 개인 기록 */
@@ -591,6 +602,7 @@ public final class GameManager {
         frozenUntil.clear();
         initialCount = 0;
         round = null;
+        crafting.selectRecipes(settings.mode().soup());
     }
 
     // ───────────────────────── 실시간 개입 ─────────────────────────
@@ -627,6 +639,10 @@ public final class GameManager {
         World world = worlds.current();
         if (!state().isRunning() || world == null) {
             Messages.send(by, "<red>게임 중에만 부활시킬 수 있습니다.");
+            return;
+        }
+        if (round.mode().survival()) {
+            Messages.send(by, "<red>최후 생존전에서는 부활할 수 없습니다.");
             return;
         }
         if (part == null || part.alive()) {
@@ -766,6 +782,7 @@ public final class GameManager {
         }
         // 개인전 순위 = 탈락 직전 생존 인원(4명 중 첫 탈락이면 4위)
         victim.eliminate(aliveCount(), System.currentTimeMillis());
+        if (round.mode().survival()) victim.outTick(Bukkit.getCurrentTick());
         if (round().isTeamGame() && victim.team() >= 0 && aliveInTeam(victim.team()) == 0) {
             teamPlacement.put(victim.team(), aliveTeamCount() + 1);
         }
@@ -917,6 +934,19 @@ public final class GameManager {
 
     private void checkWin() {
         if (!state().isRunning()) {
+            return;
+        }
+        if (round.mode().survival()) {
+            if ((round.isTeamGame() ? aliveTeamCount() : aliveCount()) > 1) return;
+            if (pendingDecision == round) return;
+            RoundConfig match = pendingDecision = round;
+            // 같은 틱의 폭발, 자기장 피해 등을 모두 처리한 다음 승자를 결정한다.
+            Bukkit.getScheduler().runTask(plugin, () -> {
+                if (pendingDecision == match) pendingDecision = null;
+                if (match != round || !state().isRunning() || participants.isEmpty()) return;
+                winCondition.check(participants.values(), initialCount).ifPresent(result ->
+                        finish(result.isDraw() ? Finalists.decide(participants.values(), match.isTeamGame()) : result));
+            });
             return;
         }
         if (round.mode().soup()) {

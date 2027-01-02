@@ -17,7 +17,7 @@ public record ModeRules(boolean soup, Set<Flag> flags, int duration, int delay, 
         RECIPE_CHAT("조합법 채팅 추천", true, true), RECIPE_TOAST("새 조합법 팝업", true, true),
         RECIPE_BOOK("조합법 도감 자동 지급", true, true),
         NO_OFFHAND("왼손 사용 금지"), WEAK_AXES("도끼 공격력 감소"), UNLIMITED_DURABILITY("내구도 무제한"),
-        ARENA("버섯 아레나", false, false), BLOCK_HIT("블럭힛");
+        ARENA("버섯 아레나", false, false), BLOCK_HIT("블럭힛"), ALLOW_DRAW("무승부 허용",true,true);
         public final String label;
         final boolean br, soup;
         Flag(String label) { this(label,false,true); }
@@ -29,7 +29,15 @@ public record ModeRules(boolean soup, Set<Flag> flags, int duration, int delay, 
     public boolean instantRespawn() { return soup && on(Flag.RESPAWN) && on(Flag.INSTANT_RESPAWN); }
     public int respawnDelay() { return instantRespawn() ? 0 : delay; }
     public boolean keepInventory() { return soup && on(Flag.KEEP_INVENTORY); }
-    public boolean on(Flag f) { return flags.contains(f); }
+    public boolean survival() { return !flags.contains(Flag.ALLOW_DRAW); }
+    public boolean killRace() { return soup && !survival(); }
+    public boolean on(Flag f) {
+        if (survival()) {
+            if (f == Flag.BORDER) return true;
+            if (f == Flag.RESPAWN || f == Flag.INSTANT_RESPAWN) return false;
+        }
+        return flags.contains(f);
+    }
     public static String prefix(boolean soup) { return soup ? "rules.soup." : "rules.battle."; }
     public static ModeRules read(ConfigurationSection c) {
         boolean soup=c.getBoolean("game.soup",false);

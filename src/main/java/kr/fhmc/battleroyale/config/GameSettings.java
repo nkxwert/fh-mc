@@ -31,7 +31,14 @@ public final class GameSettings {
         if (modeCache == null) modeCache = ModeRules.read(plugin.getConfig());
         return modeCache;
     }
-    public void selectSoup(boolean value) { put("game.soup", value); }
+    public void selectSoup(boolean value) {
+        if (mode().soup() == value) return;
+        var root = plugin.getConfig();
+        root.set("game.soup", value);
+        readProfile(root);
+        plugin.saveConfig();
+        notifyListeners();
+    }
     public void option(String key, Object value) { put(ModeRules.prefix(mode().soup())+key,value); }
 
     // ── 값 범위(GUI와 검증에서 함께 사용) ──
@@ -40,7 +47,7 @@ public final class GameSettings {
     private final JavaPlugin plugin;
     private final List<Runnable> listeners = new CopyOnWriteArrayList<>();
     private final KitSettings kit, soupKit;
-    private final SupplySettings supply;
+    private final SupplySettings supply, soupSupply;
 
     // 로비
     private String lobbyWorld;
@@ -105,6 +112,7 @@ public final class GameSettings {
         this.plugin = plugin;
         this.soupKit = new KitSettings(new File(plugin.getDataFolder(), "kit-soup.yml"), plugin.getLogger(), this::notifyListeners);
         this.kit = new KitSettings(new File(plugin.getDataFolder(), "kit.yml"), plugin.getLogger(), this::notifyListeners);
+        this.soupSupply = new SupplySettings(new File(plugin.getDataFolder(), "supply-soup.yml"), plugin.getLogger(), this::notifyListeners);
         this.supply = new SupplySettings(new File(plugin.getDataFolder(), "supply.yml"), plugin.getLogger(), this::notifyListeners);
     }
 
@@ -131,6 +139,36 @@ public final class GameSettings {
         lobbyLocation = c.getLocation("lobby.location");
         minPlayers = clamp(c.getInt("lobby.min-players", 2), 1, 1000);
 
+        readProfile(c);
+        kdMinGames = clamp(c.getInt("stats.kd-min-games", 5), 1, 1000);
+        leaderboardRefreshSeconds = clamp(c.getInt("stats.leaderboard-refresh-seconds", 300), 30, 3600);
+        supply.load();
+        soupSupply.loadOrCopy(supply);
+
+        if (kit.load(c.getConfigurationSection("kit"))) {
+            c.set("kit", null);
+            plugin.saveConfig();
+        }
+        soupKit.loadOrCopy(kit);
+        notifyListeners();
+    }
+
+    private static boolean scoped(String path) {
+        if (path.equals("game.soup") || path.startsWith("rules.battle.") || path.startsWith("rules.soup.")) return false;
+        return path.startsWith("game.") || path.startsWith("map.") || path.startsWith("spawn.")
+                || path.startsWith("teams.") || path.startsWith("border.") || path.startsWith("rules.");
+    }
+
+    private void readProfile(FileConfiguration root) {
+        if (!root.isConfigurationSection("soup-profile")) {
+            var profile = root.createSection("soup-profile");
+            root.getValues(true).forEach((path, value) -> {
+                if (scoped(path) && !(value instanceof ConfigurationSection)) profile.set(path, value);
+            });
+            plugin.saveConfig();
+        }
+        ConfigurationSection c = root.getBoolean("game.soup") ? root.getConfigurationSection("soup-profile") : root;
+        Logger log = plugin.getLogger();
         prepSeconds = clamp(c.getInt("game.prep-seconds", 900), 10, 86400);
         killSeconds = clamp(c.getInt("game.kill-seconds", 1500), 10, 86400);
         endSeconds = clamp(c.getInt("game.end-seconds", 10), 0, 3600);
@@ -179,16 +217,6 @@ public final class GameSettings {
         topInKill = c.getBoolean("rules.top.kill-phase", false);
         topCooldown = clamp(c.getInt("rules.top.cooldown-seconds", 30), 0, 86400);
         topMaxUses = clamp(c.getInt("rules.top.max-uses", 0), 0, 9999);
-        kdMinGames = clamp(c.getInt("stats.kd-min-games", 5), 1, 1000);
-        leaderboardRefreshSeconds = clamp(c.getInt("stats.leaderboard-refresh-seconds", 300), 30, 3600);
-        supply.load();
-
-        if (kit.load(c.getConfigurationSection("kit"))) {
-            c.set("kit", null);
-            plugin.saveConfig();
-        }
-        soupKit.loadOrCopy(kit);
-        notifyListeners();
     }
 
     private static List<BorderPhase> loadPhases(ConfigurationSection c, Logger log) {
@@ -248,6 +276,7 @@ public final class GameSettings {
     // ───────────────────────── 저장 ─────────────────────────
 
     private void put(String path, Object value) {
+        if (scoped(path) && mode().soup()) path = "soup-profile." + path;
         plugin.getConfig().set(path, value);
         plugin.saveConfig();
         notifyListeners();
@@ -578,7 +607,8 @@ public final class GameSettings {
     public boolean friendlyFire() { return friendlyFire; }
     public KitSettings kit() { return kit(mode().soup()); }
     public KitSettings kit(boolean soup) { return soup ? soupKit : kit; }
-    public SupplySettings supply() { return supply; }
+    public SupplySettings supply() { return supply(mode().soup()); }
+    public SupplySettings supply(boolean soup) { return soup ? soupSupply : supply; }
     public Set<String> enabledModifiers() { return Set.copyOf(enabledModifiers); }
     public boolean isModifierEnabled(String id) { return enabledModifiers.contains(id); }
     public double attackSpeed() { return attackSpeed; }

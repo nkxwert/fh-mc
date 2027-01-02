@@ -87,7 +87,20 @@ public final class Crafting implements Listener {
                 && !game.round().mode().on(Flag.VANILLA);
     }
     private MenuManager menus;
-    private RecipeStore store;
+    private RecipeStore store, battleStore, soupStore;
+
+    public void selectRecipes(boolean soup) {
+        RecipeStore next = soup ? soupStore : battleStore;
+        if (next == null || next == store) return;
+        RecipeStore old = store;
+        try {
+            install(next.entries());
+            store = next;
+        } catch (RuntimeException failure) {
+            install(old.entries());
+            throw failure;
+        }
+    }
 
     RecipeStore store() { return store; }
 
@@ -129,6 +142,20 @@ public final class Crafting implements Listener {
             disable();
             plugin.getLogger().severe("조합법 등록 실패: " + ex);
             return;
+        }
+        battleStore = store;
+        try {
+            var path = file.toPath().resolveSibling("recipes-soup.yml");
+            if (!java.nio.file.Files.exists(path)) java.nio.file.Files.copy(file.toPath(), path);
+            soupStore = new RecipeStore(path);
+            Runnable sync = () -> {
+                if (game.state() == kr.fhmc.battleroyale.game.GameState.LOBBY && !game.isLoading())
+                    selectRecipes(menus.settings().mode().soup());
+            };
+            menus.settings().addChangeListener(sync);
+            sync.run();
+        } catch (Exception ex) {
+            plugin.getLogger().severe("Soup PvP 조합법 초기화 실패: " + ex);
         }
         plugin.getLogger().info("커스텀 조합법 " + registered.size() + "개 등록");
         Bukkit.getPluginManager().registerEvents(this, plugin);

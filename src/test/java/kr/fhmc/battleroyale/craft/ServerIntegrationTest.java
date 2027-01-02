@@ -291,7 +291,6 @@ public class ServerIntegrationTest {
         var arrow = mock(org.bukkit.entity.AbstractArrow.class);
         when(arrow.getShooter()).thenReturn(player);
         when(plugin.match.state()).thenReturn(GameState.KILL);
-        when(plugin.match.round()).thenReturn(mock(RoundConfig.class));
         server.getPluginManager().registerEvents(new CombatListener(plugin.match), plugin);
         when(plugin.match.isPaused()).thenReturn(true);
         verify(hit(target, player)).setCancelled(true);
@@ -308,7 +307,6 @@ public class ServerIntegrationTest {
         victim.setGameMode(GameMode.SURVIVAL);
         player.getInventory().setItemInMainHand(recipe("blood_edge").getResult());
         player.setHealth(10);
-        when(plugin.match.round()).thenReturn(mock(RoundConfig.class));
         var teams = mock(TeamManager.class);
         when(plugin.match.teams()).thenReturn(teams);
         when(plugin.match.isTeamGame()).thenReturn(true);
@@ -458,6 +456,14 @@ public class ServerIntegrationTest {
         server.getScheduler().performTicks(2);
         assertTrue(settings.mode().soup());
         assertEquals(Material.CLOCK,rules.getItem(20).getType());
+        assertEquals(Material.TOTEM_OF_UNDYING,rules.getItem(30).getType());
+        click(30);
+        server.getScheduler().performTicks(2);
+        assertTrue(settings.mode().survival());
+        assertEquals(Material.BARRIER,rules.getItem(20).getType());
+        click(30);
+        server.getScheduler().performTicks(2);
+        assertTrue(settings.mode().killRace());
         assertFalse(settings.mode().arena());
         assertEquals(Material.FILLED_MAP, rules.getItem(26).getType());
         click(26);
@@ -1114,5 +1120,71 @@ public class ServerIntegrationTest {
         when(plugin.match.state()).thenReturn(GameState.END);
         server.getScheduler().performTicks(2);
         verify(p).unsetFixedPose();
+    }
+    @Test void trapStopsFloorAndLowPassageButAllowsOpenSide() {
+        var p = formObsidian(.5);
+        var world = p.getWorld();
+        when(world.getMaxHeight()).thenReturn(320);
+        var air = mock(org.bukkit.block.Block.class);
+        when(air.isPassable()).thenReturn(true);
+        var solid = mock(org.bukkit.block.Block.class);
+        var shape = mock(org.bukkit.util.VoxelShape.class);
+        when(solid.getCollisionShape()).thenReturn(shape);
+        when(shape.getBoundingBoxes()).thenReturn(java.util.List.of(new org.bukkit.util.BoundingBox(0,0,0,1,1,1)));
+        for(int x=0;x<3;x++) for(int y=62;y<=66;y++)
+            if(x!=0 || y!=66) when(world.getBlockAt(x,y,0)).thenReturn(y==64?solid:air);
+        when(world.getBlockAt(1,66,0)).thenReturn(solid);
+        for (var to : java.util.List.of(new Location(world,.5,63,.5),new Location(world,2.5,65,.5))) {
+            var move = new org.bukkit.event.player.PlayerMoveEvent(p,p.getLocation(),to);
+            server.getPluginManager().callEvent(move);
+            assertEquals(p.getLocation(),move.getTo());
+        }
+        when(world.getBlockAt(1,66,0)).thenReturn(air);
+        var open = new Location(world,1.5,65,.5);
+        var move = new org.bukkit.event.player.PlayerMoveEvent(p,p.getLocation(),open);
+        server.getPluginManager().callEvent(move);
+        assertEquals(open,move.getTo());
+    }
+
+    @Test void separateProfilesAndSurvivalSettingsPersist() {
+        var s = plugin.menus.settings();
+        s.load();
+        when(plugin.match.settings()).thenReturn(s);
+        when(plugin.match.state()).thenReturn(GameState.LOBBY);
+        var original = plugin.crafting.store();
+        s.setMapSize(800);
+        s.setTeamCount(4);
+        s.supply().setPicks(3);
+        s.option("allow_draw",false);
+        assertEquals(0,RoundConfig.of(s).killSeconds());
+        s.selectSoup(true);
+        assertNotSame(original,plugin.crafting.store());
+        assertTrue(s.mode().killRace());
+        s.setMapSize(600);
+        s.setTeamCount(6);
+        s.supply().setPicks(9);
+        s.option("seconds",555);
+        s.option("allow_draw",false);
+        var round = RoundConfig.of(s);
+        assertTrue(round.mode().on(Flag.BORDER));
+        assertFalse(round.mode().on(Flag.RESPAWN));
+        assertFalse(round.mode().instantRespawn());
+        assertEquals(1,round.borderPhases().getLast().targetSize());
+        assertEquals(0,round.killSeconds());
+        s.option("allow_draw",true);
+        assertEquals(555,RoundConfig.of(s).killSeconds());
+        assertTrue(s.mode().instantRespawn());
+        s.selectSoup(false);
+        s.load();
+        assertSame(original,plugin.crafting.store());
+        assertEquals(800,s.mapSize());
+        assertEquals(4,s.teamCount());
+        assertEquals(3,s.supply().picks());
+        assertTrue(s.mode().survival());
+        s.selectSoup(true);
+        assertEquals(600,s.mapSize());
+        assertEquals(6,s.teamCount());
+        assertEquals(9,s.supply().picks());
+        assertTrue(s.mode().killRace());
     }
 }

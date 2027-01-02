@@ -99,7 +99,10 @@ teams:
 
 rules:
   # 게임모드별 설정. 특수 규칙 → 기능 설정에서 변경할 수 있습니다.
+  battle:
+    allow_draw: true
   soup:
+    allow_draw: true
     seconds: 1200
     delay: 3
     heal: 7.0

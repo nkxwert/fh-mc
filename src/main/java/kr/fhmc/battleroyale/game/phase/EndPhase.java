@@ -73,7 +73,7 @@ public final class EndPhase extends GamePhase {
         gatherSpectators();
         for (Player player : Bukkit.getOnlinePlayers()) {
             if (result.winners().contains(player.getUniqueId())) {
-                Messages.title(player, "<gold><bold>승리!</bold>", game.round().mode().soup() ? "<yellow>최다 킬 승리!" : team ? "<yellow>우리 팀이 마지막까지 살아남았습니다" : "<yellow>마지막 생존자입니다");
+                Messages.title(player, "<gold><bold>승리!</bold>", result.reason().equals("동시 탈락 판정") ? "<yellow>동시 탈락 판정 승리" : game.round().mode().killRace() ? "<yellow>최다 킬 승리!" : team ? "<yellow>우리 팀이 마지막까지 살아남았습니다" : "<yellow>마지막 생존자입니다");
                 player.playSound(player.getLocation(), Sound.UI_TOAST_CHALLENGE_COMPLETE, 1f, 1f);
             } else {
                 Messages.title(player, "<label>", team ? "<gray>승리!" : "<gray>님이 승리했습니다", ph("label", label));
@@ -84,7 +84,7 @@ public final class EndPhase extends GamePhase {
     @Override
     protected void onSecond(int remaining) {
         // 승리자 주변에 폭죽(종료 단계에서는 모든 피해가 막혀 있습니다)
-        if (!game.settings().endFireworks()) {
+        if (!game.round().endFireworks()) {
             return;
         }
         for (UUID id : result.winners()) {

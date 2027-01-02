@@ -207,10 +207,13 @@ public abstract class Menu implements InventoryHolder {
         set(slot, ItemBuilder.of(icon).name("<gold>" + name).lore(lore).build(), click -> {
             Adjust adjust = adjustOf(click);
             if (adjust == Adjust.INPUT) {
+                boolean editingSoup = settings().mode().soup();
                 String example = spec.time() ? " <dark_gray>(예: 15분, 1:30, 900)" : "";
                 menus.input(viewer, "<gold>" + name + "</gold> 값을 입력하세요. <gray>범위 " + spec.format(spec.min())
                         + " ~ " + spec.format(spec.max()) + example, text -> {
                     try {
+                        if (nextRound && editingSoup != settings().mode().soup())
+                            return "편집 중인 모드가 바뀌었습니다. 메뉴에서 다시 입력하세요.";
                         setter.accept(spec.parse(text));
                         return null;
                     } catch (IllegalArgumentException e) {

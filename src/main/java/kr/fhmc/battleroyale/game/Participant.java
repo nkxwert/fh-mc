@@ -9,6 +9,14 @@ public final class Participant {
     private final String name;
     private boolean alive = true;
     private int kills;
+    private int outTick = Integer.MIN_VALUE;
+    private double damageDealt;
+    int outTick() { return outTick; }
+    void outTick(int tick) { outTick = tick; }
+    double damageDealt() { return damageDealt; }
+    public void recordDamage(double amount) {
+        if (amount > 0 && Double.isFinite(amount)) damageDealt += amount;
+    }
     private boolean online = true;
     private int offlineSeconds;
     /** 탈락 횟수(부활 후 다시 탈락하면 2) */
@@ -58,6 +66,7 @@ public final class Participant {
     /** 관리자 부활 */
     public void revive() {
         alive = true;
+        outTick = Integer.MIN_VALUE;
         offlineSeconds = 0;
         placement = 0;
         eliminatedAt = -1;

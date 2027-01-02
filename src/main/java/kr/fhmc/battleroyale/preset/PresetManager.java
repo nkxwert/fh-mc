@@ -115,12 +115,15 @@ public final class PresetManager {
      */
     public static List<String> summary(PresetStore.Preset preset, Function<String, String> modifierName) {
         ConfigurationSection c = preset.config();
+        var mode = kr.fhmc.battleroyale.config.ModeRules.read(c);
+        if (mode.soup() && c.isConfigurationSection("soup-profile")) c = c.getConfigurationSection("soup-profile");
+        int seconds = mode.soup() ? mode.duration() : c.getInt("game.kill-seconds",1500);
         List<String> lines = new ArrayList<>();
         boolean team = "team".equalsIgnoreCase(c.getString("teams.mode", "solo"));
         lines.add("방식: <white>" + (team ? c.getInt("teams.count", 4) + "팀 × " + c.getInt("teams.size", 2) + "명" : "개인전"));
         lines.add("광물 시간 <white>" + TimeFormat.korean(c.getInt("game.prep-seconds", 900))
-                + "</white> · 킬타임 <white>" + TimeFormat.korean(c.getInt("game.kill-seconds", 1500)));
-        lines.add("맵 <white>" + c.getInt("map.size", 1000) + "</white> · 자기장 단계 <white>"
+                + "</white> · 킬타임 <white>" + (mode.survival() ? "무제한 · 최후 생존전" : seconds == 0 ? "무제한" : TimeFormat.korean(seconds)));
+        lines.add("맵 <white>" + mode.mapSize(c.getInt("map.size", 1000)) + "</white> · 자기장 단계 <white>"
                 + c.getMapList("border.phases").size() + "개");
         List<String> rules = c.getStringList("rules.modifiers").stream().map(modifierName).toList();
         lines.add("특수 규칙: <white>" + (rules.isEmpty() ? "없음" : String.join(", ", rules)));

@@ -22,14 +22,16 @@ public final class SupplyLootEditor extends Menu {
 
     static final NumberSpec PICKS = NumberSpec.integer(1, SupplySettings.POOL_SIZE, 1, 5);
     private boolean saved;
+    private final boolean soup;
 
     public SupplyLootEditor(MenuManager menus, Player viewer) {
         super(menus, viewer);
+        soup = settings().mode().soup();
     }
 
     @Override
     protected String title() {
-        return "<dark_gray>보급 상자 내용물 (닫으면 저장)";
+        return "<dark_gray>" + (soup ? "Soup PvP" : "배틀로얄") + " · 보급 상자 내용물";
     }
 
     @Override
@@ -49,7 +51,7 @@ public final class SupplyLootEditor extends Menu {
 
     @Override
     protected void onFirstOpen(Inventory inventory) {
-        List<ItemStack> pool = settings().supply().pool();
+        List<ItemStack> pool = settings().supply(soup).pool();
         for (int i = 0; i < pool.size() && i < SupplySettings.POOL_SIZE; i++) {
             inventory.setItem(i, pool.get(i));
         }
@@ -57,7 +59,7 @@ public final class SupplyLootEditor extends Menu {
 
     @Override
     protected void draw() {
-        SupplySettings supply = settings().supply();
+        SupplySettings supply = settings().supply(soup);
         numberButton(31, Material.CHEST, "상자당 아이템 수", List.of("후보 중 무작위로 고를 개수(중복 없음)"),
                 PICKS, supply::picks, v -> supply.setPicks((int) v), v -> (int) v + "개");
         set(29, ItemBuilder.of(Material.BOOK).name("<gold>사용법")
@@ -96,7 +98,7 @@ public final class SupplyLootEditor extends Menu {
                 items.add(item.clone());
             }
         }
-        settings().supply().setPool(items);
+        settings().supply(soup).setPool(items);
         menus.unlockKitEditor(viewer);
         Messages.send(viewer, "<green>보급 상자 후보를 저장했습니다. <gray>(<count>개)", ph("count", items.size()));
     }

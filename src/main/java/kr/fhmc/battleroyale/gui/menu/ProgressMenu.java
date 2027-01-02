@@ -45,7 +45,12 @@ public final class ProgressMenu extends Menu {
 
         numberButton(10, Material.IRON_PICKAXE, "광물 시간", List.of("PvP 없이 자원을 모으는 시간"),
                 PREP, s::prepSeconds, v -> s.setPrepSeconds((int) v), null);
-        numberButton(11, Material.IRON_SWORD, "킬타임", List.of("PvP가 허용되는 시간", "끝날 때까지 승부가 안 나면 무승부"),
+        if (s.mode().survival()) set(11, ItemBuilder.of(Material.BARRIER).name("<gray>킬타임 무제한")
+                .lore("최후 생존전 · 무승부 허용을 켜면 시간 설정이 복구됩니다.").build());
+        else if (s.mode().soup()) numberButton(11, Material.CLOCK, "Soup PvP 경기 시간", List.of("0초는 무제한"),
+                NumberSpec.seconds(0,86400,60,300), () -> s.mode().duration(),
+                v -> { if (s.mode().killRace()) s.option("seconds",(int)v); }, null);
+        else numberButton(11, Material.IRON_SWORD, "킬타임", List.of("PvP가 허용되는 시간", "끝날 때까지 승부가 안 나면 무승부"),
                 KILL, s::killSeconds, v -> s.setKillSeconds((int) v), null);
         numberButton(12, Material.FIREWORK_ROCKET, "종료 연출 시간", List.of("승리 연출 후 로비로 돌아가기까지"),
                 END, s::endSeconds, v -> s.setEndSeconds((int) v),
@@ -90,12 +95,13 @@ public final class ProgressMenu extends Menu {
 
     /** 자기장 일정 요약(킬타임 안에 끝나는지 포함) */
     static List<String> summary(GameSettings s) {
-        BorderSchedule schedule = new BorderSchedule(s.borderStartSize(), s.borderPhases());
+        var round = kr.fhmc.battleroyale.game.RoundConfig.of(s);
+        BorderSchedule schedule = new BorderSchedule(round.borderStartSize(), round.borderPhases());
         List<String> lore = new ArrayList<>();
-        lore.add("광물 시간 <white>" + TimeFormat.korean(s.prepSeconds()) + "</white> → 킬타임 <white>" + TimeFormat.korean(s.killSeconds()));
+        lore.add("광물 시간 <white>" + TimeFormat.korean(round.prepSeconds()) + "</white> → 킬타임 <white>" + (round.killSeconds()==0 ? "무제한" : TimeFormat.korean(round.killSeconds())));
         lore.add("자기장: <white>" + (int) schedule.startSize() + " → " + (int) schedule.finalSize()
-                + "</white> <dark_gray>(" + s.borderPhases().size() + "단계, " + TimeFormat.korean(schedule.totalSeconds()) + ")");
-        if (schedule.totalSeconds() > s.killSeconds()) {
+                + "</white> <dark_gray>(" + round.borderPhases().size() + "단계, " + TimeFormat.korean(schedule.totalSeconds()) + ")");
+        if (round.killSeconds() > 0 && schedule.totalSeconds() > round.killSeconds()) {
             lore.add("<red>⚠ 자기장 단계가 킬타임보다 깁니다.");
             lore.add("<red>  마지막 축소가 끝나기 전에 게임이 끝납니다.");
         }

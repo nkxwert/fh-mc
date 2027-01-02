@@ -76,7 +76,10 @@ public final class SidebarDisplay {
                 lines.add(mm("<gray>생존 팀: <white>" + game.aliveTeamCount() + "팀"));
             }
             lines.add(mm("<gray>생존자: <white>" + game.aliveCount() + "명"));
-            if(game.round().mode().soup()) {
+            if (game.round().mode().survival()) {
+                lines.add(mm("<gold>최후 생존전 · 최종 1×1"));
+                lines.add(mm("<gray>자기장: <white>" + borderText()));
+            } else if(game.round().mode().soup()) {
                 lines.add(mm("<gold>Soup PvP"));
                 for(String line:game.ranking().top(5)) lines.add(Component.text(line));
             } else lines.add(mm("<gray>자기장: <white>" + borderText()));

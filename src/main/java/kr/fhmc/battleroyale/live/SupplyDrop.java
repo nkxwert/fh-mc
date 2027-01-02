@@ -100,7 +100,7 @@ public final class SupplyDrop {
 
     /** 후보 중 무작위로 골라 무작위 칸에 넣습니다. */
     void fill(Inventory inventory) {
-        SupplySettings supply = game.settings().supply();
+        SupplySettings supply = game.settings().supply(game.round().mode().soup());
         List<ItemStack> pool = new ArrayList<>(supply.pool());
         Collections.shuffle(pool, random);
         List<Integer> slots = new ArrayList<>();

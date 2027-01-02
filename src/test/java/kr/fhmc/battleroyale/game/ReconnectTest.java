@@ -141,4 +141,26 @@ class ReconnectTest {
         assertTrue(queue.containsKey(part.id()));
         assertTrue(retention.pending(part.id()));
     }
+
+    @Test void survivalWaitsForSameTickEliminationsAndFinishesOnce() throws Exception {
+        var config = new YamlConfiguration();
+        config.set("game.soup",true);
+        config.set("rules.soup.allow_draw",false);
+        when(game.round().mode()).thenReturn(ModeRules.read(config));
+        inject("initialCount",2);
+        inject("winCondition",new SoloWinCondition());
+        players.clear();
+        var a = new Participant(UUID.randomUUID(),"one");
+        var b = new Participant(UUID.randomUUID(),"two");
+        players.put(a.id(),a);
+        players.put(b.id(),b);
+        a.addKill();
+        game.eliminate(a,null,"border");
+        game.eliminate(b,null,"border");
+        verify(game,never()).finish(any());
+        MockBukkit.getMock().getScheduler().performTicks(2);
+        verify(game,times(1)).finish(any());
+        verify(game).finish(argThat(win -> win.winners().equals(List.of(a.id()))));
+        assertTrue(queue.isEmpty());
+    }
 }
