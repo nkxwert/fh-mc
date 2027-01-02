@@ -40,19 +40,32 @@ public final class MapMenu extends Menu {
     @Override
     protected void draw() {
         GameSettings s = settings();
-        set(4, ItemBuilder.of(Material.FILLED_MAP).name("<gold>맵 설정")
-                .lore("판마다 새 맵을 만들 때 적용됩니다.").build());
+        if (s.mode().soup()) soupMapButton(4);
+        else set(4, ItemBuilder.of(Material.MUSHROOM_STEW).name("<gold>Soup PvP 전용 맵 · 버섯 아레나")
+                .lore("특수 규칙에서 Soup PvP를 켜면 여기서 선택할 수 있습니다.",
+                        "<white>클릭</white> 특수 규칙 열기").build(),
+                click -> menus.open(new ModifierMenu(menus, viewer)));
 
-        seedButton(10, s);
-        numberButton(11, Material.MAP, "맵 크기", List.of("광물 시간의 월드보더 한 변 길이", "랜덤 TP도 이 안에서 이뤄집니다."),
-                MAP_SIZE, s::mapSize, v -> s.setMapSize((int) v), v -> (int) v + " × " + (int) v);
-        numberButton(12, Material.DIAMOND_ORE, "광물 배율", List.of("1 = 바닐라, 2 = 약 두 배, 0.5 = 약 절반"),
-                ORE, s::oreMultiplier, s::setOreMultiplier, v -> "×" + ORE.format(v));
+        if (s.mode().arena()) {
+            set(10, ItemBuilder.of(Material.RED_MUSHROOM_BLOCK).name("<gold>버섯 아레나")
+                    .lore("고정 지형 · 일반 지형으로 바꾸면 시드 설정이 복원됩니다.").build());
+            set(11, ItemBuilder.of(Material.MAP).name("<gold>맵 크기 · 96 × 96 고정").build());
+            set(12, ItemBuilder.of(Material.BARRIER).name("<gray>아레나는 광물을 생성하지 않습니다.").build());
+        } else {
+            seedButton(10, s);
+            numberButton(11, Material.MAP, "맵 크기", List.of("광물 시간의 월드보더 한 변 길이", "랜덤 TP도 이 안에서 이뤄집니다."),
+                    MAP_SIZE, s::mapSize, v -> s.setMapSize((int) v), v -> (int) v + " × " + (int) v);
+            numberButton(12, Material.DIAMOND_ORE, "광물 배율", List.of("1 = 바닐라, 2 = 약 두 배, 0.5 = 약 절반"),
+                    ORE, s::oreMultiplier, s::setOreMultiplier, v -> "×" + ORE.format(v));
+        }
         cycleButton(13, Material.CLOCK, "시간대", List.of(), TimeMode.values(), s::timeMode, s::setTimeMode, TimeMode::displayName);
         cycleButton(14, Material.WATER_BUCKET, "날씨", List.of(), WeatherMode.values(), s::weatherMode, s::setWeatherMode, WeatherMode::displayName);
         cycleButton(15, Material.ZOMBIE_HEAD, "난이도", List.of("몬스터 세기와 허기 속도"), Difficulty.values(),
                 s::difficulty, s::setDifficulty, MapMenu::difficultyName);
-        numberButton(16, Material.COMPASS, "스폰 최소 거리", List.of("랜덤 TP 때 참가자끼리 떨어지는 최소 거리", "자리가 부족하면 자동으로 조금씩 줄입니다."),
+        if (s.mode().arena()) set(16, ItemBuilder.of(Material.COMPASS)
+                .name("<gold>스폰 최소 거리 · " + Math.min(16, s.spawnMinDistance()) + "블록")
+                .lore("아레나는 최대 16블록까지 적용됩니다.").build());
+        else numberButton(16, Material.COMPASS, "스폰 최소 거리", List.of("랜덤 TP 때 참가자끼리 떨어지는 최소 거리", "자리가 부족하면 자동으로 조금씩 줄입니다."),
                 SPAWN_DISTANCE, s::spawnMinDistance, v -> s.setSpawnMinDistance((int) v), v -> (int) v + "블록");
         numberButton(20, Material.RAW_IRON, "광물 드롭 배율", List.of("광석 하나를 캘 때 나오는 개수 배율",
                         "1 = 바닐라, 2 = 두 배", "<dark_gray>광물 배율은 광석 수, 이것은 캘 때 나오는 개수입니다.",

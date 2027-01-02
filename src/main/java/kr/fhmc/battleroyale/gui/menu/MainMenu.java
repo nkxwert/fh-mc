@@ -55,7 +55,7 @@ public final class MainMenu extends Menu {
         boolean settings = canEdit;
         category(11, Material.CLOCK, "진행 설정", "광물 시간 · 킬타임 · 자기장 단계", settings,
                 () -> new ProgressMenu(menus, viewer));
-        category(12, Material.FILLED_MAP, "맵 설정", "시드 · 크기 · 광물 배율 · 시간대 · 날씨", settings,
+        category(12, Material.FILLED_MAP, "맵 설정", "Soup PvP 전용 맵 · 시드 · 크기 · 광물 배율 · 시간대 · 날씨", settings,
                 () -> new MapMenu(menus, viewer));
         category(13, Material.WHITE_BANNER, "팀 설정", "개인전/팀전 · 팀 수 · 인원 · 색 · 아군 공격", settings,
                 () -> new TeamMenu(menus, viewer));

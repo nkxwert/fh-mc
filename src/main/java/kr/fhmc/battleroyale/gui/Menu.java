@@ -257,6 +257,15 @@ public abstract class Menu implements InventoryHolder {
         });
     }
 
+    protected final void soupMapButton(int slot) {
+        GameSettings s = settings();
+        cycleButton(slot, Material.FILLED_MAP, "Soup PvP 전용 맵",
+                    List.of("버섯 아레나 · 96×96, 대칭 엄폐물과 중앙 광장", "매 판 새로 생성하며 파밍 상자 설정을 따릅니다."),
+                    new Boolean[]{false, true}, () -> s.mode().arena(),
+                    value -> { if (s.mode().soup()) s.option("arena", value); },
+                    arena -> arena ? "버섯 아레나" : "일반 지형");
+    }
+
     /** 켜기/끄기 버튼 */
     protected final void toggleButton(int slot, Material icon, String name, List<String> description,
                                       BooleanSupplier getter, Consumer<Boolean> setter) {

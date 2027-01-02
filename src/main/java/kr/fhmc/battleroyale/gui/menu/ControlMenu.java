@@ -43,7 +43,7 @@ public final class ControlMenu extends Menu {
             int online = Bukkit.getOnlinePlayers().size();
             boolean enough = online >= settings().minPlayers();
             set(10, ItemBuilder.of(Material.LIME_CONCRETE).name("<green><bold>게임 시작")
-                    .lore(settings().mode().soup()?"새 맵에서 Soup PvP를 시작합니다.":"새 맵을 만들고 광물 시간을 시작합니다.", "",
+                    .lore(settings().mode().arena()?"버섯 아레나 96×96에서 Soup PvP를 시작합니다.":settings().mode().soup()?"일반 지형에서 Soup PvP를 시작합니다.":"새 맵을 만들고 광물 시간을 시작합니다.", "",
                             "접속자: " + (enough ? "<white>" : "<red>") + online + "명 <dark_gray>(최소 " + settings().minPlayers() + "명)")
                     .build(), click -> {
                 playClick();

@@ -25,8 +25,14 @@ public record RoundConfig(int prepSeconds, int killSeconds, int endSeconds, int 
     public RoundConfig {
         if (mode.survival()) {
             killSeconds = 0;
-            var stages = new java.util.ArrayList<>(borderPhases);
-            if (stages.isEmpty() || stages.getLast().targetSize() > 1)
+            var stages = new java.util.ArrayList<BorderPhase>();
+            double size = borderStartSize;
+            for (var stage : borderPhases) {
+                if (stage.targetSize() >= size) continue;
+                stages.add(stage);
+                size = stage.targetSize();
+            }
+            if (size > 1)
                 stages.add(new BorderPhase(0, 1, 30));
             borderPhases = stages;
         }
@@ -39,7 +45,7 @@ public record RoundConfig(int prepSeconds, int killSeconds, int endSeconds, int 
         var mods=new java.util.HashSet<>(s.enabledModifiers());
         if(m.on(NO_REGEN)) mods.add("no_regen");
         return new RoundConfig(m.on(PREP)?s.prepSeconds():4, m.soup()?m.duration():s.killSeconds(), s.endSeconds(), s.reconnectSeconds(), s.returnSeconds(),
-                m.arena() ? Math.min(96, s.borderStartSize()) : s.borderStartSize(),
+                Math.min(m.mapSize(s.mapSize()), s.borderStartSize()),
                 m.arena() ? s.borderPhases().stream().map(b -> new BorderPhase(b.waitSeconds(),
                         Math.min(96, b.targetSize()), b.shrinkSeconds())).toList() : s.borderPhases(),
                 s.borderBaseDamage(), s.borderWarningDistance(), s.borderWarningSeconds(), s.borderOutsideAlert(),

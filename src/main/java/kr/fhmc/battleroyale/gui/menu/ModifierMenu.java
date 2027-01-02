@@ -57,17 +57,13 @@ public final class ModifierMenu extends Menu {
                 .lore("켜진 규칙: <white>" + count + "개", "", "규칙은 게임 월드에서만 적용됩니다.").build());
         toggleButton(19, Material.MUSHROOM_STEW, "Soup PvP",
                 List.of("기본은 최다 킬 승리 · 무승부를 끄면 최후 생존전",
-                        "끄면 배틀로얄 규칙으로 돌아갑니다.", "아래 기능 설정에서 조합법과 부활을 조절하세요."),
+                        "끄면 배틀로얄 규칙으로 돌아갑니다.", "전용 맵은 오른쪽 지도 또는 맵 설정에서 선택하세요."),
                 () -> s.mode().soup(), value -> {
                     if (game().isLoading()) { playError(); return; }
                     s.selectSoup(value);
                 });
         if (soup) {
-            cycleButton(26, Material.FILLED_MAP, "Soup PvP 맵",
-                    List.of("버섯 아레나 · 96×96, 대칭 엄폐물과 중앙 광장", "매 판 새로 생성하며 파밍 상자 설정을 따릅니다."),
-                    new Boolean[]{false, true}, () -> s.mode().arena(),
-                    value -> { if (s.mode().soup()) s.option("arena", value); },
-                    arena -> arena ? "버섯 아레나" : "기존 맵 설정");
+            soupMapButton(26);
             if (s.mode().survival()) set(20, ItemBuilder.of(Material.BARRIER)
                     .name("<gray>킬타임 무제한").lore("무승부 허용을 켜야 시간을 바꿀 수 있습니다.").build());
             else numberButton(20, Material.CLOCK, "Soup PvP 경기 시간",

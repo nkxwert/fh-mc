@@ -1187,4 +1187,78 @@ public class ServerIntegrationTest {
         assertEquals(9,s.supply().picks());
         assertTrue(s.mode().killRace());
     }
+
+    @Test void arenaPickerInMapMenuPersistsWithoutChangingBattleMap() {
+        player.setOp(true);
+        player.addAttachment(plugin,"battleroyale.admin",true);
+        var s=plugin.menus.settings();
+        s.load();
+        when(plugin.match.settings()).thenReturn(s);
+        when(plugin.match.state()).thenReturn(GameState.LOBBY);
+        when(plugin.match.modifiers()).thenReturn(new kr.fhmc.battleroyale.modifier.ModifierManager(plugin,plugin.match));
+        s.setMapSize(800);
+        plugin.menus.openMain(player);
+        server.getScheduler().performTicks(2);
+        click(12);
+        server.getScheduler().performTicks(2);
+        assertEquals(Material.MUSHROOM_STEW,player.getOpenInventory().getTopInventory().getItem(4).getType());
+        click(4);
+        server.getScheduler().performTicks(2);
+        click(19);
+        server.getScheduler().performTicks(2);
+        assertTrue(s.mode().soup());
+        click(36);
+        server.getScheduler().performTicks(2);
+        click(12);
+        server.getScheduler().performTicks(2);
+        var maps=player.getOpenInventory().getTopInventory();
+        assertEquals(Material.FILLED_MAP,maps.getItem(4).getType());
+        click(4);
+        server.getScheduler().performTicks(2);
+        assertEquals(Material.RED_MUSHROOM_BLOCK,maps.getItem(10).getType());
+        assertEquals(Material.BARRIER,maps.getItem(12).getType());
+        s.load();
+        assertTrue(RoundConfig.of(s).mode().arena());
+        assertEquals(96,RoundConfig.of(s).borderStartSize());
+        var arena = mock(World.class);
+        var border = mock(WorldBorder.class);
+        when(arena.getWorldBorder()).thenReturn(border);
+        try (var creation = mockConstruction(WorldCreator.class,
+                withSettings().defaultAnswer(RETURNS_SELF),
+                (builder, context) -> when(builder.createWorld()).thenReturn(arena))) {
+            var manager = new GameWorldManager(plugin);
+            assertSame(arena,manager.create(s,RoundConfig.of(s).mode()));
+            var builder = creation.constructed().getFirst();
+            verify(builder).generator(isA(kr.fhmc.battleroyale.world.MushroomArena.class));
+            verify(builder).generateStructures(false);
+            verify(border).setSize(96);
+        }
+        s.selectSoup(false);
+        assertFalse(s.mode().arena());
+        assertEquals(800,s.mapSize());
+        s.selectSoup(true);
+        assertTrue(s.mode().arena());
+        click(4);
+        server.getScheduler().performTicks(2);
+        assertFalse(s.mode().arena());
+        assertEquals(Material.WHEAT_SEEDS,maps.getItem(10).getType());
+    }
+
+    @Test void survivalSkipsImpossibleStagesAndKeepsSavedSchedule() {
+        var s=plugin.menus.settings();
+        s.load();
+        s.selectSoup(true);
+        s.option("arena",true);
+        s.option("allow_draw",false);
+        var saved=s.borderPhases();
+        var round=RoundConfig.of(s);
+        var schedule=new kr.fhmc.battleroyale.border.BorderSchedule(round.borderStartSize(),round.borderPhases());
+        assertEquals(90,schedule.stepAt(0).secondsLeft());
+        assertEquals(30,schedule.stepAt(90).toSize());
+        assertEquals(240,schedule.totalSeconds());
+        assertEquals(1,schedule.finalSize());
+        assertEquals(saved,s.borderPhases());
+        s.option("arena",false);
+        assertEquals(600,RoundConfig.of(s).borderPhases().getFirst().targetSize());
+    }
 }
